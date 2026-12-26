@@ -36,11 +36,18 @@ let fees = 0n;
 let skipped = 0n;
 for (const session of sessions) {
   let result = await verifier.sweep(session.id, { send: false });
-  if (result.status === "empty") continue;
+  if (result.status === "empty") {
+    // Nothing left in a paid session: it was swept earlier. Record it for the seller view.
+    if (session.status === "paid" && !session.sweptAt) await store.markSwept(session.id, Date.now(), null);
+    continue;
+  }
   const worthIt =
     result.status === "quoted" && result.fee * 100n <= result.balance * maxFeePercent;
   if (!worthIt) skipped += result.balance;
-  if (worthIt && send) result = await verifier.sweep(session.id, { send: true });
+  if (worthIt && send) {
+    result = await verifier.sweep(session.id, { send: true });
+    await store.markSwept(session.id, Date.now(), result.transactionHash ?? null);
+  }
   const feeShare = result.balance > 0n ? Number((result.fee * 1000n) / result.balance) / 10 : 0;
   console.log(
     `${session.id.slice(0, 8)}  holds ${show(result.balance)}  fee ${show(result.fee)} (${feeShare}%)  net ${show(result.net)}  ${worthIt ? result.status : `left in place, fee over ${maxFeePercent}%`}${result.transactionHash ? `  ${result.transactionHash}` : ""}`

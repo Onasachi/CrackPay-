@@ -19,6 +19,9 @@ export type Session = {
   paidAmount: string | null;
   transactionHashes: string[];
   paidAt: number | null;
+  /** When the payment was moved to the treasury, or found already gone. */
+  sweptAt?: number | null;
+  sweepTransactionHash?: string | null;
 };
 
 export type Credit = {
@@ -47,6 +50,8 @@ export interface SessionStore {
   countOpen(now: number): Promise<number>;
   /** Every session, newest first. For revenue views and sweeps. */
   list(): Promise<Session[]>;
+  /** Records that a session's payment has left its keyring for the treasury. */
+  markSwept(id: string, at: number, transactionHash: string | null): Promise<void>;
 }
 
 export class MemorySessionStore implements SessionStore {
@@ -91,6 +96,10 @@ export class MemorySessionStore implements SessionStore {
     const session = this.sessions.get(id);
     if (session?.status === "pending") session.status = "expired";
   }
+  async markSwept(id: string, at: number, transactionHash: string | null) {
+    const session = this.sessions.get(id);
+    if (session) Object.assign(session, { sweptAt: at, sweepTransactionHash: transactionHash });
+  }
   async list() {
     return [...this.sessions.values()]
       .map(s => structuredClone(s))
@@ -119,6 +128,8 @@ type Row = {
   paid_amount: string | null;
   transaction_hashes: string;
   paid_at: number | null;
+  swept_at: number | null;
+  sweep_transaction_hash: string | null;
 };
 
 /** SQLite via Node's built-in driver. One file, no native dependency. */
@@ -146,6 +157,14 @@ export class SqliteSessionStore implements SessionStore {
       );
       CREATE INDEX IF NOT EXISTS sessions_open ON sessions (status, expires_at);
     `);
+    // Columns added after the first release: add them to an older file.
+    const columns = new Set(
+      (this.db.prepare("PRAGMA table_info(sessions)").all() as { name: string }[]).map(c => c.name)
+    );
+    if (!columns.has("swept_at")) this.db.exec("ALTER TABLE sessions ADD COLUMN swept_at INTEGER");
+    if (!columns.has("sweep_transaction_hash")) {
+      this.db.exec("ALTER TABLE sessions ADD COLUMN sweep_transaction_hash TEXT");
+    }
   }
 
   async create(s: Session) {
@@ -172,6 +191,8 @@ export class SqliteSessionStore implements SessionStore {
       paidAmount: row.paid_amount,
       transactionHashes: JSON.parse(row.transaction_hashes) as string[],
       paidAt: row.paid_at,
+      sweptAt: row.swept_at,
+      sweepTransactionHash: row.sweep_transaction_hash,
     };
   }
 
@@ -218,6 +239,12 @@ export class SqliteSessionStore implements SessionStore {
          WHERE id = ? AND status = 'paid' AND calls_remaining < calls_total`
       )
       .run(id);
+  }
+
+  async markSwept(id: string, at: number, transactionHash: string | null) {
+    this.db
+      .prepare("UPDATE sessions SET swept_at = ?, sweep_transaction_hash = ? WHERE id = ?")
+      .run(at, transactionHash, id);
   }
 
   async expire(id: string) {

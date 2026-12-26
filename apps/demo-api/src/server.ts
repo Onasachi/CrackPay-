@@ -8,7 +8,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { serve } from "@hono/node-server";
 import { keyDir, loadOrCreateSeed } from "@crackpay/core";
-import { createPaywall, SqliteSessionStore } from "@crackpay/server";
+import { createPaywall, createSweeper, SqliteSessionStore } from "@crackpay/server";
 import { createVerifier } from "@crackpay/verifier";
 import { Hono } from "hono";
 import { formatUnits } from "viem";
@@ -95,6 +95,7 @@ app.get("/seller/api/revenue", async c => {
       paidAt: s.paidAt && new Date(s.paidAt).toISOString(),
       pack: s.packId,
       paid: show(BigInt(s.paidAmount ?? "0")),
+      swept: Boolean(s.sweptAt),
       callsUsed: s.callsTotal - s.callsRemaining,
       callsTotal: s.callsTotal,
       transactionHashes: s.transactionHashes.map(h => `0x${h.replace(/^0x/i, "").toLowerCase()}`),
@@ -125,8 +126,31 @@ app.onError((error, c) => {
 });
 
 const port = Number(process.env.PORT ?? 8402);
+// Sweep paid sessions to the treasury as they arrive. On by default with a cold
+// treasury, where it is what keeps revenue off this server; AUTO_SWEEP=1 or 0 overrides.
+const autoSweep = process.env.AUTO_SWEEP
+  ? process.env.AUTO_SWEEP === "1"
+  : Boolean(process.env.TREASURY_PAY_ADDRESS);
+if (autoSweep) {
+  createSweeper({
+    verifier,
+    store,
+    intervalMs: Number(process.env.SWEEP_INTERVAL_SECONDS ?? 60) * 1000,
+    maxFeePercent: Number(process.env.SWEEP_MAX_FEE_PERCENT ?? 10),
+    onEvent: event => {
+      const id = event.sessionId.slice(0, 8);
+      if (event.type === "swept") console.log(`swept session ${id} to the treasury: ${event.transactionHash}`);
+      else if (event.type === "skipped") console.log(`session ${id} left in place: the fee is too large a share of it`);
+      else console.error(`sweep of session ${id} failed, will retry:`, event.error instanceof Error ? event.error.message : event.error);
+    },
+  }).start();
+}
+
 serve({ fetch: app.fetch, port }, () => {
   console.log(`demo API on http://localhost:${port}  (try GET /v1/price/BNB)`);
+  console.log(
+    `treasury: ${process.env.TREASURY_PAY_ADDRESS ? "cold" : "hot (on this machine)"}, automatic sweep ${autoSweep ? "on" : "off"}`
+  );
   console.log(
     `seller view on http://localhost:${port}/seller  ${process.env.SELLER_ADMIN_TOKEN ? "(token from SELLER_ADMIN_TOKEN)" : `token: ${adminToken}`}`
   );

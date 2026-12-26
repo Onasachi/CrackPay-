@@ -98,6 +98,16 @@ pnpm spike:transfer --from treasury --to 0x… --amount 1 --send</pre>
   <li><strong>A mistyped address stops the server from starting,</strong> rather than sending revenue where nobody can spend it.</li>
 </ul>
 <div class="note">Sweeps to a cold treasury have been priced against the live network but not yet sent.</div>
+
+<h3>Automatic sweep</h3>
+<p>With a cold treasury the demo API sweeps by itself: every minute it moves each newly paid session to the treasury, so the server's seed guards about a minute of revenue rather than all of it.</p>
+<pre>createSweeper({ verifier, store, intervalMs: 60_000, maxFeePercent: 10 }).start();</pre>
+<ul class="plain">
+  <li><strong>Small payments stay put.</strong> A payment is left on the server when the fee would take more than <code>maxFeePercent</code> of it.</li>
+  <li><strong>Failures retry.</strong> A sweep that fails is tried again on the next pass, and cannot be paid twice.</li>
+  <li><strong>Demo API settings:</strong> <code>AUTO_SWEEP</code>, <code>SWEEP_INTERVAL_SECONDS</code>, <code>SWEEP_MAX_FEE_PERCENT</code>.</li>
+</ul>
+<div class="note">The sweeper is covered by tests against a fake chain. It has not yet moved real funds.</div>
 <p>The demo API also serves a private revenue page at <code>/seller</code>. It prints an access token when it starts.</p>
 
 <h2 id="agent">Pay from an agent</h2>
@@ -185,6 +195,7 @@ WWW-Authenticate: CrackPay
 <h2 id="keys">Keys and safety</h2>
 <ul class="plain">
   <li><strong>Seeds are wallet keys.</strong> They live in <code>.crackpay/keys/</code> with owner-only permissions, and that folder is ignored by git. Set <code>CRACKPAY_HOME</code> to keep them elsewhere.</li>
+  <li><strong>Seeds can be encrypted.</strong> With <code>CRACKPAY_PASSPHRASE</code> set (12 characters or more), a new seed is stored encrypted with scrypt and AES-256-GCM, and <code>pnpm spike:encrypt-seed &lt;name&gt;</code> encrypts an existing one. There is no recovery: losing the passphrase loses the wallet. On a server the passphrase must be available to the process, so there it protects disks and backups, not a live break-in. That is what the cold treasury is for.</li>
   <li><strong>The agent's ledger is local.</strong> The purchase log stays on the operator's machine; no CrackPay service exists to receive it.</li>
   <li><strong>The sample API returns sample data.</strong> Prices from the demo API are deterministic placeholders, marked <code>"sample": true</code>. The payments around them are real.</li>
 </ul>

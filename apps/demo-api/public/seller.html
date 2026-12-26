@@ -66,7 +66,7 @@ button.quiet { background:var(--panel); border-color:var(--line); color:var(--te
     </div>
     <h2>Paid sessions</h2>
     <div class="table-wrap"><table>
-      <thead><tr><th>Session</th><th>Paid at</th><th>Pack</th><th class="num">Paid</th><th class="num">Calls used</th><th>Transaction</th></tr></thead>
+      <thead><tr><th>Session</th><th>Paid at</th><th>Pack</th><th class="num">Paid</th><th class="num">Calls used</th><th>In treasury</th><th>Transaction</th></tr></thead>
       <tbody id="rows"></tbody>
     </table></div>
   </div>
@@ -100,7 +100,7 @@ async function load() {
   else if (d.treasury.custody === "cold") { $("treasury").textContent = "Cold"; $("treasury-sub").textContent = "swept to " + d.treasury.payAddress + ", not spendable from this server"; }
   else { $("treasury").textContent = short(d.treasury.balance) + " " + d.token; $("treasury-sub").textContent = "hot: this server can spend it"; }
   const rows = $("rows"); rows.replaceChildren();
-  if (!d.sessions.length) { const r = el("tr"); const c = el("td", "", "No paid sessions yet."); c.colSpan = 6; r.append(c); rows.append(r); }
+  if (!d.sessions.length) { const r = el("tr"); const c = el("td", "", "No paid sessions yet."); c.colSpan = 7; r.append(c); rows.append(r); }
   for (const s of d.sessions) {
     const r = el("tr");
     r.append(el("td", "mono", s.id + "…"));
@@ -108,6 +108,7 @@ async function load() {
     r.append(el("td", "", s.pack || ""));
     r.append(el("td", "num", short(s.paid)));
     r.append(el("td", "num", s.callsUsed + " / " + s.callsTotal));
+    r.append(el("td", "", s.swept ? "swept" : "on this server"));
     const tx = el("td");
     for (const h of s.transactionHashes) {
       if (!/^0x[0-9a-f]{64}$/.test(h)) continue;

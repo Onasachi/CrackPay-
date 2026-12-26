@@ -163,10 +163,47 @@ pnpm spike:transfer --from treasury --to 0x… --amount 1 --send     # withdraw 
 ```
 
 In code it is `createVerifier({ masterSeed, treasuryPayAddress })`. With it set,
-the server cannot see the treasury's balance, `payout()` refuses, and a break-in
-exposes only payments that have not been swept yet. A mistyped address stops the
-server from starting. Sweeps to a cold treasury have been priced against the live
-network but not yet sent.
+the server cannot see the treasury's balance, `payout()` refuses, and a mistyped
+address stops the server from starting.
+
+### Automatic sweep
+
+With a cold treasury the demo API sweeps by itself: every minute it moves each
+newly paid session to the treasury, so the server's seed guards about a minute of
+revenue rather than all of it. In your own server:
+
+```ts
+createSweeper({ verifier, store, intervalMs: 60_000, maxFeePercent: 10 }).start();
+```
+
+| Setting (demo API) | Default | Meaning |
+| --- | --- | --- |
+| `AUTO_SWEEP` | on with a cold treasury, off without | `1` or `0` to force it |
+| `SWEEP_INTERVAL_SECONDS` | 60 | How often to look for paid sessions |
+| `SWEEP_MAX_FEE_PERCENT` | 10 | Leave a payment in place when the fee would take more than this |
+
+A payment too small to be worth the fee stays on the server; so does one paid in
+the last minute. A sweep that fails is tried again on the next pass, and cannot
+be paid twice. The sweeper is covered by tests against a fake chain; it has not
+yet moved real funds.
+
+### Encrypted seeds
+
+Seed files are plain by default, protected by file permissions only. With a
+passphrase they are stored encrypted (scrypt, AES-256-GCM) and cannot be opened
+without it:
+
+```bash
+read -s CRACKPAY_PASSPHRASE && export CRACKPAY_PASSPHRASE   # typed, not shown, not in shell history
+pnpm spike:wallet treasury             # a new seed is written encrypted from the start
+pnpm spike:encrypt-seed agent          # encrypts an existing plain seed, then removes the plain file
+```
+
+`CRACKPAY_PASSPHRASE_FILE` names a file to read it from instead. The passphrase
+must be at least 12 characters, and there is no recovery: losing it loses the
+wallet. This matters most for the cold treasury, whose seed should be encrypted
+and kept off any server. On a server the passphrase has to be available to the
+process, so there it protects disks, volumes and backups, not a live break-in.
 
 ## Website and live API
 
