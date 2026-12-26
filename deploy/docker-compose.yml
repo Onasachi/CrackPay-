@@ -13,6 +13,9 @@ name: crackpay
 
 x-service: &service
   image: ${IMAGE:-crackpay:latest}
+  # `docker compose -f deploy/docker-compose.yml build` builds the image on the server itself.
+  build:
+    context: ..
   restart: unless-stopped
   env_file: crackpay.env
   read_only: true

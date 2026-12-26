@@ -7,7 +7,15 @@ network `neighbours`, and they reach the internet by a network of their own.
 
 ## The image
 
-Build it on any machine, for the server's processor, and bring it along:
+On the server, as MuxLedger is set up: clone the repository and build there.
+
+```sh
+git clone https://github.com/Onasachi/CrackPay-.git /opt/crackpay && cd /opt/crackpay
+docker compose -f deploy/docker-compose.yml build
+```
+
+On a small server (2 GB, or one core), build on another machine for the server's processor and
+bring the image along instead:
 
 ```sh
 docker build --platform linux/amd64 -t crackpay .
@@ -16,7 +24,7 @@ docker save crackpay | gzip | ssh <server> 'gunzip | docker load'
 
 ## Running it
 
-On the server, in a checkout of this repository (only `deploy/` is used):
+On the server, in `/opt/crackpay`:
 
 ```sh
 docker network create --internal --subnet 10.89.0.0/24 neighbours     # once, if it is not there
@@ -68,4 +76,8 @@ machine's seed.
 
 ## A new version
 
-Build and bring the image along again, then `docker compose -f deploy/docker-compose.yml up -d`.
+```sh
+git pull && docker compose -f deploy/docker-compose.yml up -d --build
+```
+
+or bring a new image along and `docker compose -f deploy/docker-compose.yml up -d --no-build`.
