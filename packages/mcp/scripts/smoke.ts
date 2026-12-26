@@ -2,7 +2,7 @@
  * Drives the real MCP server over stdio, the way an MCP client would.
  *
  *   tsx scripts/smoke.ts <url>          read-only tools
- *   tsx scripts/smoke.ts <url> --pay    also pay_and_call twice (spends real funds)
+ *   tsx scripts/smoke.ts <url> --pay [--calls N]   also pay_and_call N times, default 2 (spends real funds)
  */
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -37,8 +37,12 @@ console.log("tools:", (await client.listTools()).tools.map(t => t.name).join(", 
 await call("wallet_status");
 await call("quote", { url });
 if (pay) {
-  await call("pay_and_call", { url });
-  await call("pay_and_call", { url: url.replace(/[^/]+$/, "ETH") });
+  const callsArg = process.argv.indexOf("--calls");
+  const calls = callsArg > 0 ? Number(process.argv[callsArg + 1]) : 2;
+  const symbols = ["BNB", "ETH", "BTC", "SOL"];
+  for (let i = 0; i < calls; i++) {
+    await call("pay_and_call", { url: url.replace(/[^/]+$/, symbols[i % symbols.length]!) });
+  }
 }
 await call("spending_report");
 await client.close();

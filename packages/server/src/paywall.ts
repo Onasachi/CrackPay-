@@ -9,7 +9,7 @@ import {
   type PaymentRequired,
   type PaymentRequiredReason,
 } from "@crackpay/core";
-import type { Verifier } from "@crackpay/verifier";
+import type { PaymentVerifier } from "@crackpay/verifier";
 import { formatUnits, parseUnits } from "viem";
 import type { Session, SessionStore } from "./store.ts";
 import { signToken, verifyToken } from "./token.ts";
@@ -17,7 +17,7 @@ import { signToken, verifyToken } from "./token.ts";
 export type PackInput = {
   id: string;
   calls: number;
-  /** Price in whole tokens, e.g. "0.05". */
+  /** Price in whole tokens, e.g. "0.25". Keep it well above the ~0.014 network fee. */
   price: string;
 };
 
@@ -25,7 +25,7 @@ export type PaywallOptions = {
   /** Names this seller in offers and binds access tokens to it. */
   seller: string;
   packs: PackInput[];
-  verifier: Verifier;
+  verifier: PaymentVerifier;
   store: SessionStore;
   /** Signs access tokens. Defaults to a secret derived from the verifier's seed. */
   tokenSecret?: Uint8Array;

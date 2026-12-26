@@ -16,7 +16,7 @@ import {
   SpendingRefusedError,
 } from "./errors.ts";
 import { Ledger, type Credential, type Purchase } from "./ledger.ts";
-import { WalletShortError, type Wallet } from "./wallet.ts";
+import { TransferRejectedError, WalletShortError, type Wallet } from "./wallet.ts";
 
 export type SpendingCaps = {
   /** Most the agent may pay for one pack, in whole tokens. Fee not included. */
@@ -134,6 +134,11 @@ export const createClient = (options: ClientOptions) => {
   const remember = (response: Response, credential: Credential) => {
     const token = response.headers.get(Header.token) ?? credential.token;
     const remaining = response.headers.get(Header.remaining);
+    // A seller serving the session is proof its payment arrived.
+    const purchase = ledger.purchaseForSession(credential.sessionId);
+    if (purchase?.status === "submitting") {
+      ledger.updatePurchase(purchase.id, { status: "completed", error: undefined });
+    }
     ledger.setCredential(credentialKey(credential.origin, credential.seller), {
       ...credential,
       token,
@@ -310,14 +315,18 @@ export const createClient = (options: ClientOptions) => {
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      if (!submitted) {
-        // Never reached the backend: nothing was spent.
+      if (!submitted || error instanceof TransferRejectedError) {
+        // Never reached the network, or the network said it failed: nothing was spent.
         ledger.updatePurchase(purchase.id, { status: "failed", error: message });
         ledger.deleteCredential(credentialKey(url.origin, offer.seller));
-        throw new PaymentFailedError(`Payment was not sent: ${message}`);
+        throw new PaymentFailedError(
+          submitted
+            ? `The payment network rejected the transfer, and nothing was spent: ${message}`
+            : `Payment was not sent: ${message}`
+        );
       }
-      // Submitted but the outcome was lost or reported failed. Leave it as
-      // "submitting": it keeps counting, and the session can still be claimed.
+      // Submitted and the outcome was lost. Leave it as "submitting": it keeps
+      // counting, and the next call asks the network what became of it.
       ledger.updatePurchase(purchase.id, { error: message });
       throw new PaymentPendingError(
         `Payment ${purchase.requestId ?? ""} was submitted but did not confirm: ${message}`,
@@ -326,6 +335,29 @@ export const createClient = (options: ClientOptions) => {
     }
     onEvent?.({ type: "paid", purchase });
     return claim(url, init, credential);
+  };
+
+  /**
+   * Settles a purchase whose outcome was lost, by asking the network. A
+   * purchase that turns out to have failed stops counting against the limit.
+   */
+  const reconcile = async (purchase: Purchase): Promise<Purchase["status"]> => {
+    if (purchase.status !== "submitting" || !purchase.requestId) return purchase.status;
+    const outcome = await wallet.outcome(purchase.requestId).catch(() => undefined);
+    if (outcome?.status === "completed") {
+      ledger.updatePurchase(purchase.id, {
+        status: "completed",
+        transactionHash: outcome.transactionHash ?? undefined,
+        error: undefined,
+      });
+      return "completed";
+    }
+    if (outcome?.status === "failed") {
+      ledger.updatePurchase(purchase.id, { status: "failed", error: outcome.error });
+      ledger.deleteCredential(credentialKey(purchase.origin, purchase.seller));
+      return "failed";
+    }
+    return "submitting";
   };
 
   /**
@@ -378,11 +410,18 @@ export const createClient = (options: ClientOptions) => {
       // Our own session, paid for but not credited yet: wait, never pay twice.
       const own = ledger.purchaseForSession(current.offer.sessionId);
       if (own && own.status !== "failed") {
-        return claim(url, init, {
-          origin: url.origin,
-          seller: current.offer.seller,
-          sessionId: current.offer.sessionId,
-        });
+        const settled = await reconcile(own);
+        if (settled !== "failed") {
+          return claim(url, init, {
+            origin: url.origin,
+            seller: current.offer.seller,
+            sessionId: current.offer.sessionId,
+          });
+        }
+        // That payment never happened. Start over with a fresh offer.
+        const refreshed = await readOffer(await send(url, init));
+        if (!refreshed) throw new Error(`${url.host} stopped offering payment`);
+        current = refreshed;
       }
 
       let offer = current.offer;
@@ -430,6 +469,7 @@ export const createClient = (options: ClientOptions) => {
 
     /** What was bought, from whom, for how much, and what is left to spend. */
     async report() {
+      for (const purchase of ledger.purchases()) await reconcile(purchase);
       const { decimals } = await wallet.asset(network, tokenSymbol);
       const spent = ledger.spentSince(now() - DAY_MS, network, tokenSymbol);
       const limit = parseUnits(caps.dailyLimit, decimals);

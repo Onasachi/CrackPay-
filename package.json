@@ -14,6 +14,7 @@
     "spike:sessions": "pnpm --filter @crackpay/spike sessions",
     "demo:api": "pnpm --filter @crackpay/demo-api start",
     "test": "pnpm -r --if-present test",
-    "mcp": "pnpm --silent --filter @crackpay/mcp start"
+    "mcp": "pnpm --silent --filter @crackpay/mcp start",
+    "demo:sweep": "pnpm --silent --filter @crackpay/demo-api sweep"
   }
 }

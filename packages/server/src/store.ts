@@ -45,6 +45,8 @@ export interface SessionStore {
   expire(id: string): Promise<void>;
   /** Pending sessions whose offers have not expired at `now`. */
   countOpen(now: number): Promise<number>;
+  /** Every session, newest first. For revenue views and sweeps. */
+  list(): Promise<Session[]>;
 }
 
 export class MemorySessionStore implements SessionStore {
@@ -88,6 +90,11 @@ export class MemorySessionStore implements SessionStore {
   async expire(id: string) {
     const session = this.sessions.get(id);
     if (session?.status === "pending") session.status = "expired";
+  }
+  async list() {
+    return [...this.sessions.values()]
+      .map(s => structuredClone(s))
+      .sort((a, b) => b.createdAt - a.createdAt);
   }
   async countOpen(now: number) {
     let open = 0;
@@ -150,11 +157,7 @@ export class SqliteSessionStore implements SessionStore {
       .run(s.id, s.resource, s.payAddress, JSON.stringify(s.packs), s.createdAt, s.expiresAt);
   }
 
-  async get(id: string) {
-    const row = this.db.prepare("SELECT * FROM sessions WHERE id = ?").get(id) as
-      | Row
-      | undefined;
-    if (!row) return undefined;
+  private static toSession(row: Row): Session {
     return {
       id: row.id,
       resource: row.resource,
@@ -169,7 +172,21 @@ export class SqliteSessionStore implements SessionStore {
       paidAmount: row.paid_amount,
       transactionHashes: JSON.parse(row.transaction_hashes) as string[],
       paidAt: row.paid_at,
-    } satisfies Session;
+    };
+  }
+
+  async get(id: string) {
+    const row = this.db.prepare("SELECT * FROM sessions WHERE id = ?").get(id) as
+      | Row
+      | undefined;
+    return row && SqliteSessionStore.toSession(row);
+  }
+
+  async list() {
+    const rows = this.db
+      .prepare("SELECT * FROM sessions ORDER BY created_at DESC")
+      .all() as Row[];
+    return rows.map(SqliteSessionStore.toSession);
   }
 
   async credit(id: string, c: Credit) {

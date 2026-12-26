@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { Header, type PaymentRequired } from "@crackpay/core";
-import type { Verifier } from "@crackpay/verifier";
+import type { PaymentVerifier } from "@crackpay/verifier";
 import {
   createPaywall,
   MemorySessionStore,
@@ -19,7 +19,7 @@ const CENT = 10n ** 16n;
 const fakeVerifier = () => {
   const paid = new Map<string, bigint[]>();
   let lookups = 0;
-  const verifier: Verifier = {
+  const verifier: PaymentVerifier = {
     asset: async () => ({ chain: { network: "bsc", chainId: 56 }, token: USDT }) as never,
     openSession: async id => ({ payAddress: `pay-address-for-${id}` }),
     payments: async id => {

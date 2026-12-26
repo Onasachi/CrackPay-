@@ -2,13 +2,15 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Header, type PaymentRequired } from "@crackpay/core";
 import { createPaywall, MemorySessionStore } from "@crackpay/server";
-import type { Verifier } from "@crackpay/verifier";
+import type { PaymentVerifier } from "@crackpay/verifier";
 import {
   createClient,
   InsufficientFundsError,
   Ledger,
   PaymentPendingError,
   SpendingRefusedError,
+  PaymentFailedError,
+  TransferRejectedError,
   WalletShortError,
   type SpendingCaps,
   type Wallet,
@@ -22,7 +24,12 @@ const FEE = 14n * 10n ** 15n; // 0.014
  * A fake chain shared by a real paywall and a fake wallet: `send` moves the
  * amount to the Pay Address, where the paywall's verifier finds it.
  */
-const world = (over: { caps?: Partial<SpendingCaps>; balance?: bigint; settleDelay?: number } = {}) => {
+const world = (
+  over: { caps?: Partial<SpendingCaps>; balance?: bigint; settleDelay?: number } = {}
+) => {
+  /** How the next transfers end: rejected by the network, or outcome lost after it went through. */
+  const faults: ("rejected" | "lost-then-failed" | "lost-then-completed")[] = [];
+  const outcomes = new Map<string, "completed" | "failed">();
   const received = new Map<string, bigint>();
   const addressToSession = new Map<string, string>();
   const clock = { now: 1_800_000_000_000 };
@@ -30,7 +37,7 @@ const world = (over: { caps?: Partial<SpendingCaps>; balance?: bigint; settleDel
   let transfers = 0;
   let pendingSettlements = over.settleDelay ?? 0;
 
-  const verifier: Verifier = {
+  const verifier: PaymentVerifier = {
     asset: async () => ({ chain: { network: "bsc", chainId: 56 }, token: USDT }) as never,
     openSession: async id => {
       addressToSession.set(`addr-${id}`, id);
@@ -82,14 +89,24 @@ const world = (over: { caps?: Partial<SpendingCaps>; balance?: bigint; settleDel
         etaSeconds: 20,
         send: async onSubmitted => {
           transfers++;
-          onSubmitted?.("req-1");
+          const requestId = `req-${transfers}`;
+          onSubmitted?.(requestId);
+          const fault = faults.shift();
+          if (fault === "rejected" || fault === "lost-then-failed") {
+            outcomes.set(requestId, "failed");
+            if (fault === "rejected") throw new TransferRejectedError("internal error");
+            throw new Error("connection lost");
+          }
           balance -= amount + FEE;
           const sid = addressToSession.get(payTo)!;
           received.set(sid, (received.get(sid) ?? 0n) + amount);
-          return { requestId: "req-1", transactionHash: "0xabc" };
+          outcomes.set(requestId, "completed");
+          if (fault === "lost-then-completed") throw new Error("connection lost");
+          return { requestId, transactionHash: "0xabc" };
         },
       };
     },
+    outcome: async requestId => ({ status: outcomes.get(requestId) ?? "pending", transactionHash: "0xabc" }),
   };
 
   const ledger = new Ledger();
@@ -110,6 +127,7 @@ const world = (over: { caps?: Partial<SpendingCaps>; balance?: bigint; settleDel
     store,
     clock,
     wallet,
+    faults,
     transfers: () => transfers,
     requests: () => requests,
     balance: () => balance,
@@ -286,4 +304,32 @@ test("quote does not call a failing URL free", async () => {
     fetch: (async () => new Response("boom", { status: 503 })) as typeof fetch,
   });
   await assert.rejects(client.quote(URL_), /answered 503/);
+});
+
+test("a transfer the network rejects costs nothing and can be retried", async () => {
+  const w = world({ caps: { dailyLimit: "0.07" } }); // room for exactly one pack
+  w.faults.push("rejected");
+  await assert.rejects(w.client.fetch(URL_), PaymentFailedError);
+  assert.equal(w.balance(), 100n * CENT, "nothing left the wallet");
+  assert.equal(w.ledger.purchases()[0]?.status, "failed");
+
+  assert.equal((await w.client.fetch(URL_)).status, 200, "the failed attempt did not use up the limit");
+  assert.equal(w.transfers(), 2);
+});
+
+test("a lost outcome is looked up: a failed one is retried, a completed one is claimed", async () => {
+  const failed = world({ caps: { dailyLimit: "0.07" } });
+  failed.faults.push("lost-then-failed");
+  await assert.rejects(failed.client.fetch(URL_), PaymentPendingError);
+  assert.equal(failed.ledger.purchases()[0]?.status, "submitting", "unknown, so it still counts");
+  assert.equal((await failed.client.fetch(URL_)).status, 200);
+  assert.deepEqual(failed.ledger.purchases().map(p => p.status), ["failed", "completed"]);
+  assert.equal(failed.transfers(), 2);
+
+  const completed = world();
+  completed.faults.push("lost-then-completed");
+  await assert.rejects(completed.client.fetch(URL_), PaymentPendingError);
+  assert.equal((await completed.client.fetch(URL_)).status, 200);
+  assert.equal(completed.transfers(), 1, "it had gone through: claimed, not repaid");
+  assert.equal(completed.ledger.purchases()[0]?.status, "completed");
 });

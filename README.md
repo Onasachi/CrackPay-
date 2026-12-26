@@ -5,7 +5,8 @@ on BNB Smart Chain. An API answers unpaid requests with HTTP 402; an agent buys
 a pack of calls with one shielded payment and then spends it instantly.
 
 Status: both sides work. A seller can paywall an API and an agent can pay it
-through MCP. The website, playground, sweep and payout are still to come.
+through MCP. Sweep is priced but has not moved real funds yet; payout is untested. The website
+and playground are still to come.
 
 ## Layout
 
@@ -27,7 +28,7 @@ const paywall = createPaywall({
   seller: "my-api",
   verifier,
   store: new SqliteSessionStore("sessions.sqlite"),
-  packs: [{ id: "starter", calls: 10, price: "0.05" }],
+  packs: [{ id: "starter", calls: 25, price: "0.25" }],
 });
 app.use("/v1/*", paywall.hono()); // or paywall.express()
 ```
@@ -113,9 +114,27 @@ Try it:
 ```bash
 pnpm demo:api                                   # http://localhost:8402
 curl -i localhost:8402/v1/price/BNB             # 402 + offer
-pnpm spike:transfer --to <offer.payTo> --amount 0.05 --send
+pnpm spike:transfer --to <offer.payTo> --amount 0.25 --send
 curl -i -H "X-CrackPay-Session: <offer.sessionId>" localhost:8402/v1/price/BNB
 ```
+
+## Collecting revenue
+
+Each session is paid into its own keyring. `verifier.sweep(sessionId)` moves a
+session's payment to the seller's treasury keyring, and `verifier.payout()`
+withdraws from the treasury to an ordinary wallet.
+
+```bash
+pnpm demo:sweep            # price every sweep, send nothing
+pnpm demo:sweep --send     # sweep sessions where the fee is under 10%
+```
+
+The network fee is flat, about 0.014 USDT per transfer whatever the amount. A
+buyer pays it once per pack, and the seller pays it again to sweep that pack.
+On a 0.05 pack that would be 27% of the sale, so packs are priced in quarters
+and dollars, not cents: the sweep costs about 5% of a 0.25 pack and about 1.3%
+of a 1 USDT pack. The demo API sells 25 calls for 0.25 and 150 for 1.00. Small sessions can be left where
+they are; their funds stay recoverable from the seed.
 
 ```bash
 pnpm test        # paywall tests, against a fake chain

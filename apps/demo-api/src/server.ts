@@ -20,8 +20,9 @@ const paywall = createPaywall({
   verifier,
   store: new SqliteSessionStore(join(dataDir, "demo-api.sqlite")),
   packs: [
-    { id: "starter", calls: 10, price: "0.05" },
-    { id: "bulk", calls: 100, price: "0.40" },
+    // Priced well above the flat ~0.014 network fee the seller pays to sweep a pack.
+    { id: "starter", calls: 25, price: "0.25" },
+    { id: "bulk", calls: 150, price: "1.00" },
   ],
   onError: error => console.error("payment backend:", error),
 });
