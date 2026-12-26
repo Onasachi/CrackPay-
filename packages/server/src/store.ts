@@ -1,0 +1,222 @@
+import { DatabaseSync } from "node:sqlite";
+import type { Pack } from "@crackpay/core";
+
+export type SessionStatus = "pending" | "paid" | "expired";
+
+export type Session = {
+  id: string;
+  resource: string;
+  payAddress: string;
+  /** The packs and prices quoted in the offer; later price changes don't apply. */
+  packs: Pack[];
+  createdAt: number;
+  /** Offer expiry, ms since the epoch. */
+  expiresAt: number;
+  status: SessionStatus;
+  packId: string | null;
+  callsTotal: number;
+  callsRemaining: number;
+  paidAmount: string | null;
+  transactionHashes: string[];
+  paidAt: number | null;
+};
+
+export type Credit = {
+  packId: string;
+  calls: number;
+  paidAmount: string;
+  transactionHashes: string[];
+  paidAt: number;
+};
+
+/**
+ * Where sessions live. Rows are never deleted: a session ID is the only way to
+ * re-derive its receiving keyring, so losing one strands any late payment.
+ */
+export interface SessionStore {
+  create(session: Session): Promise<void>;
+  get(id: string): Promise<Session | undefined>;
+  /** Credits a pending session. False if it was not pending: a session credits once. */
+  credit(id: string, credit: Credit): Promise<boolean>;
+  /** Takes one call from a paid session. Returns calls left, or undefined if none. */
+  consume(id: string): Promise<number | undefined>;
+  /** Gives back a call taken by `consume`, e.g. when the handler failed. */
+  refund(id: string): Promise<void>;
+  expire(id: string): Promise<void>;
+  /** Pending sessions whose offers have not expired at `now`. */
+  countOpen(now: number): Promise<number>;
+}
+
+export class MemorySessionStore implements SessionStore {
+  private readonly sessions = new Map<string, Session>();
+
+  async create(session: Session) {
+    if (this.sessions.has(session.id)) throw new Error("Session exists");
+    this.sessions.set(session.id, structuredClone(session));
+  }
+  async get(id: string) {
+    const session = this.sessions.get(id);
+    return session && structuredClone(session);
+  }
+  async credit(id: string, credit: Credit) {
+    const session = this.sessions.get(id);
+    if (!session || session.status !== "pending") return false;
+    Object.assign(session, {
+      status: "paid",
+      packId: credit.packId,
+      callsTotal: credit.calls,
+      callsRemaining: credit.calls,
+      paidAmount: credit.paidAmount,
+      transactionHashes: credit.transactionHashes,
+      paidAt: credit.paidAt,
+    });
+    return true;
+  }
+  async consume(id: string) {
+    const session = this.sessions.get(id);
+    if (!session || session.status !== "paid" || session.callsRemaining <= 0) {
+      return undefined;
+    }
+    return --session.callsRemaining;
+  }
+  async refund(id: string) {
+    const session = this.sessions.get(id);
+    if (session && session.callsRemaining < session.callsTotal) {
+      session.callsRemaining++;
+    }
+  }
+  async expire(id: string) {
+    const session = this.sessions.get(id);
+    if (session?.status === "pending") session.status = "expired";
+  }
+  async countOpen(now: number) {
+    let open = 0;
+    for (const s of this.sessions.values()) {
+      if (s.status === "pending" && s.expiresAt > now) open++;
+    }
+    return open;
+  }
+}
+
+type Row = {
+  id: string;
+  resource: string;
+  pay_address: string;
+  packs: string;
+  created_at: number;
+  expires_at: number;
+  status: SessionStatus;
+  pack_id: string | null;
+  calls_total: number;
+  calls_remaining: number;
+  paid_amount: string | null;
+  transaction_hashes: string;
+  paid_at: number | null;
+};
+
+/** SQLite via Node's built-in driver. One file, no native dependency. */
+export class SqliteSessionStore implements SessionStore {
+  private readonly db: DatabaseSync;
+
+  constructor(path: string) {
+    this.db = new DatabaseSync(path);
+    this.db.exec(`
+      PRAGMA journal_mode = WAL;
+      CREATE TABLE IF NOT EXISTS sessions (
+        id TEXT PRIMARY KEY,
+        resource TEXT NOT NULL,
+        pay_address TEXT NOT NULL,
+        packs TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        expires_at INTEGER NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('pending', 'paid', 'expired')),
+        pack_id TEXT,
+        calls_total INTEGER NOT NULL DEFAULT 0,
+        calls_remaining INTEGER NOT NULL DEFAULT 0 CHECK (calls_remaining >= 0),
+        paid_amount TEXT,
+        transaction_hashes TEXT NOT NULL DEFAULT '[]',
+        paid_at INTEGER
+      );
+      CREATE INDEX IF NOT EXISTS sessions_open ON sessions (status, expires_at);
+    `);
+  }
+
+  async create(s: Session) {
+    this.db
+      .prepare(
+        `INSERT INTO sessions (id, resource, pay_address, packs, created_at, expires_at, status)
+         VALUES (?, ?, ?, ?, ?, ?, 'pending')`
+      )
+      .run(s.id, s.resource, s.payAddress, JSON.stringify(s.packs), s.createdAt, s.expiresAt);
+  }
+
+  async get(id: string) {
+    const row = this.db.prepare("SELECT * FROM sessions WHERE id = ?").get(id) as
+      | Row
+      | undefined;
+    if (!row) return undefined;
+    return {
+      id: row.id,
+      resource: row.resource,
+      payAddress: row.pay_address,
+      packs: JSON.parse(row.packs) as Pack[],
+      createdAt: row.created_at,
+      expiresAt: row.expires_at,
+      status: row.status,
+      packId: row.pack_id,
+      callsTotal: row.calls_total,
+      callsRemaining: row.calls_remaining,
+      paidAmount: row.paid_amount,
+      transactionHashes: JSON.parse(row.transaction_hashes) as string[],
+      paidAt: row.paid_at,
+    } satisfies Session;
+  }
+
+  async credit(id: string, c: Credit) {
+    const { changes } = this.db
+      .prepare(
+        `UPDATE sessions SET status = 'paid', pack_id = ?, calls_total = ?, calls_remaining = ?,
+           paid_amount = ?, transaction_hashes = ?, paid_at = ?
+         WHERE id = ? AND status = 'pending'`
+      )
+      .run(c.packId, c.calls, c.calls, c.paidAmount, JSON.stringify(c.transactionHashes), c.paidAt, id);
+    return changes === 1;
+  }
+
+  async consume(id: string) {
+    const row = this.db
+      .prepare(
+        `UPDATE sessions SET calls_remaining = calls_remaining - 1
+         WHERE id = ? AND status = 'paid' AND calls_remaining > 0
+         RETURNING calls_remaining`
+      )
+      .get(id) as { calls_remaining: number } | undefined;
+    return row?.calls_remaining;
+  }
+
+  async refund(id: string) {
+    this.db
+      .prepare(
+        `UPDATE sessions SET calls_remaining = calls_remaining + 1
+         WHERE id = ? AND status = 'paid' AND calls_remaining < calls_total`
+      )
+      .run(id);
+  }
+
+  async expire(id: string) {
+    this.db
+      .prepare("UPDATE sessions SET status = 'expired' WHERE id = ? AND status = 'pending'")
+      .run(id);
+  }
+
+  async countOpen(now: number) {
+    const row = this.db
+      .prepare("SELECT COUNT(*) AS n FROM sessions WHERE status = 'pending' AND expires_at > ?")
+      .get(now) as { n: number };
+    return row.n;
+  }
+
+  close() {
+    this.db.close();
+  }
+}

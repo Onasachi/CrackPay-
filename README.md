@@ -1,0 +1,164 @@
+# CrackPay
+
+A shielded pay-per-call rail for AI agents, built on AnomaPay's shielded pool
+on BNB Smart Chain. An API answers unpaid requests with HTTP 402; an agent buys
+a pack of calls with one shielded payment and then spends it instantly.
+
+Status: both sides work. A seller can paywall an API and an agent can pay it
+through MCP. The website, playground, sweep and payout are still to come.
+
+## Layout
+
+| Package | What it is |
+| --- | --- |
+| `packages/core` | AnomaPay API clients, keyrings, balance and transfer helpers, the wire protocol types |
+| `packages/verifier` | Holds the seller's seed, gives each session its own Pay Address, validates what arrives |
+| `packages/server` | The paywall: 402 offers, session claims, access tokens, call metering |
+| `packages/client` | `fetch` for paid APIs: handles the 402, checks spending caps, pays, retries |
+| `packages/mcp` | MCP server over the client: `wallet_status`, `quote`, `pay_and_call`, `spending_report` |
+| `apps/demo-api` | A sample market-data API behind the paywall |
+| `packages/spike` | Scripts that prove the headless flow against the live services |
+
+## Selling an API
+
+```ts
+const verifier = createVerifier({ masterSeed });
+const paywall = createPaywall({
+  seller: "my-api",
+  verifier,
+  store: new SqliteSessionStore("sessions.sqlite"),
+  packs: [{ id: "starter", calls: 10, price: "0.05" }],
+});
+app.use("/v1/*", paywall.hono()); // or paywall.express()
+```
+
+## Buying from an agent
+
+Add the MCP server to an MCP client. The spending caps are set here, in the
+server's environment, where nothing the model reads can change them:
+
+```json
+{
+  "mcpServers": {
+    "crackpay": {
+      "command": "pnpm",
+      "args": ["--dir", "/path/to/crackpay", "mcp"],
+      "env": {
+        "CRACKPAY_MAX_PACK_PRICE": "0.25",
+        "CRACKPAY_DAILY_LIMIT": "1",
+        "CRACKPAY_ALLOWED_SELLERS": "localhost:8402"
+      }
+    }
+  }
+}
+```
+
+| Variable | Meaning | Default |
+| --- | --- | --- |
+| `CRACKPAY_MAX_PACK_PRICE` | Most to pay for one pack, fee excluded | `0.25` |
+| `CRACKPAY_DAILY_LIMIT` | Most to commit in any 24 hours, fees included | `1` |
+| `CRACKPAY_ALLOWED_SELLERS` | Comma-separated hosts the agent may buy from | any |
+| `CRACKPAY_AGENT` | Which keyring to use | `agent` |
+
+Fund the agent by sending shielded USDT on BNB Smart Chain to the Pay Address
+that `wallet_status` (or `pnpm spike:wallet agent`) prints.
+
+Or use the client directly:
+
+```ts
+const client = createClient({
+  wallet: anomaWallet(keyring),
+  caps: { maxPackPrice: "0.25", dailyLimit: "1" },
+});
+const response = await client.fetch("https://api.example.com/v1/price/BNB");
+```
+
+What the client will not do:
+
+- Pay an offer whose token contract differs from the one its own backend
+  config names, or that asks for another chain, token or scheme.
+- Pay over a cap. The daily limit counts fees, and counts payments whose
+  outcome was lost.
+- Pay twice for one session. A payment the seller has not credited yet is
+  claimed again on the next call, never repaid.
+
+The purchase log and the session tokens are kept in
+`.crackpay/agents/<name>/ledger.json`, on the operator's machine only.
+
+## Protocol
+
+1. `GET /resource` with no credentials returns **402** and an offer: chain,
+   token, packs, a session ID, a Pay Address unique to that session, an expiry.
+2. The buyer sends one pack's amount to that Pay Address as a shielded transfer.
+3. `GET /resource` with `X-CrackPay-Session: <id>` returns 200 and an
+   `X-CrackPay-Token` header once the payment is found. Until then it returns
+   402 `payment_pending` with the amount received so far.
+4. `GET /resource` with `Authorization: CrackPay <token>` is served at once.
+   `X-CrackPay-Calls-Remaining` counts down; at zero the reply is a new offer.
+
+Rules the paywall enforces:
+
+- A payment counts only if it is the offered token, held by the real
+  forwarder, and spendable only by the session's keyring.
+- A session credits once. The call count lives in the seller's store, so a
+  copied token cannot mint calls. Tokens are bound to one seller and last an
+  hour; the session ID renews them.
+- Offers last 10 minutes, and a payment still proving is credited for 15
+  minutes after that. Expired sessions are kept, not deleted: the session ID is
+  the only way to re-derive the keyring a late payment went to.
+- A call whose handler returns 5xx is refunded.
+
+Try it:
+
+```bash
+pnpm demo:api                                   # http://localhost:8402
+curl -i localhost:8402/v1/price/BNB             # 402 + offer
+pnpm spike:transfer --to <offer.payTo> --amount 0.05 --send
+curl -i -H "X-CrackPay-Session: <offer.sessionId>" localhost:8402/v1/price/BNB
+```
+
+```bash
+pnpm test        # paywall tests, against a fake chain
+pnpm typecheck
+```
+
+## Spike
+
+Needs Node 22+ and pnpm.
+
+```bash
+pnpm install
+pnpm spike:health             # hosted services reachable, BSC live
+pnpm spike:wallet [name]      # create/load a keyring, show Pay Address and balance
+pnpm spike:sessions [count]   # time per-session receiving keyrings
+pnpm spike:transfer --to seller --amount 0.05            # dry run: build + fee quote
+pnpm spike:transfer --to seller --amount 0.05 --send     # spends real funds
+```
+
+There is no BSC testnet deployment: every chain the backend serves is mainnet.
+Fund a keyring by sending shielded USDT on BNB Smart Chain to its Pay Address
+from [anomapay.app](https://anomapay.app/).
+
+## Keys
+
+Seeds live in `.crackpay/keys/*.seed` (gitignored, mode 0600). A seed is the
+only copy of its keyring: anyone who reads it can spend the funds, and deleting
+it loses them. Set `CRACKPAY_HOME` to keep them elsewhere.
+
+## What differs from the Anoma docs
+
+Verified against the live services on 2026-12-26.
+
+- **Hosts.** `backend.anoma.money`, `indexer.anoma.money` and
+  `envio.anoma.money` do not resolve. The live services are
+  `https://pay.v2.prod.heliax.app` (backend) and
+  `https://galileo.v2.prod.heliax.app` (indexer), and they answer without
+  credentials.
+- **API clients.** `@anomaorg/anoma-app-sdk` removed `IndexerClient` and
+  `TransferBackendClient` in v1.0. `packages/core/src/api.ts` replaces them,
+  written against the v2 wire format anomapay.app uses.
+- **Initialisation.** `initWasm()` is now `initSdk()`, and it fails on Node
+  because it fetches a `file:` URL. Use `initAnoma()` from `@crackpay/core`.
+- **Unknown discovery keys** get a 401 from the indexer, not a 404.
+- **No Envio.** Spent resources come from the indexer's
+  `/nullifying-transactions`.

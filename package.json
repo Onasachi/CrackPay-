@@ -1,0 +1,19 @@
+{
+  "name": "crackpay",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "packageManager": "pnpm@10.33.0",
+  "scripts": {
+    "spike:health": "pnpm --filter @crackpay/spike health",
+    "spike:wallet": "pnpm --filter @crackpay/spike wallet",
+    "typecheck": "pnpm -r typecheck",
+    "spike:transfer": "pnpm --filter @crackpay/spike transfer",
+    "spike:sessions": "pnpm --filter @crackpay/spike sessions",
+    "demo:api": "pnpm --filter @crackpay/demo-api start",
+    "test": "pnpm -r --if-present test",
+    "mcp": "pnpm --silent --filter @crackpay/mcp start"
+  }
+}
