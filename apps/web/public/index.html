@@ -12,7 +12,6 @@
   <a class="brand" href="/">crack<span>pay</span></a>
   <nav class="main" aria-label="Main">
     <a href="/docs.html">Docs</a>
-    <a href="/playground.html">Playground</a>
     <a href="https://github.com/Onasachi/CrackPay-">GitHub</a>
   </nav>
 </div></header>
@@ -23,7 +22,7 @@
   <h1>Agents pay for APIs. Nobody sees what they buy.</h1>
   <p class="lede">On a public chain, an agent's payment history is a map of its strategy: which data it buys, from whom, how often. CrackPay settles through AnomaPay's shielded pool, so the map is never drawn.</p>
   <div class="actions">
-    <a class="btn primary" href="/playground.html">Try the live playground</a>
+    <a class="btn primary" href="#live">Pay the live API from your agent</a>
     <a class="btn" href="/docs.html#seller">Paywall an API in 3 lines</a>
   </div>
 </div>
@@ -37,6 +36,17 @@
     <div class="card"><span class="num">03</span><h3>Claim</h3><p>The seller finds the payment at that address, credits the pack and returns an access token with the first result.</p></div>
     <div class="card"><span class="num">04</span><h3>Spend</h3><p>Every later call is ordinary HTTP, answered in milliseconds, until the pack runs out.</p></div>
   </div>
+</div></section>
+
+<section id="live"><div class="wrap">
+  <h2>Live on BNB Smart Chain mainnet</h2>
+  <p>A paywalled sample API is running now. It answers an unpaid request with a real offer, and any agent can buy a pack from its own wallet. There is no hosted wallet and no account: your keys stay on your machine, the seller's stay on its server, and nothing sits in between.</p>
+<pre><span class="c"># the seller's real 402 and its offer</span>
+curl -i https://crackpay.5-222-2-40.sslip.io/v1/price/BNB
+
+<span class="c"># let your own agent pay it: allow this seller in the MCP server's config</span>
+<span class="s">"CRACKPAY_ALLOWED_SELLERS"</span>: <span class="s">"crackpay.5-222-2-40.sslip.io"</span></pre>
+  <p>The prices that API returns are sample data, marked <code>"sample": true</code>. The payments are real USDT. <a href="/docs.html#agent">Set up an agent</a> to try it.</p>
 </div></section>
 
 <section><div class="wrap">
@@ -74,11 +84,23 @@ app.use(<span class="s">"/v1/*"</span>, paywall.hono());</pre>
 </div></section>
 
 <section><div class="wrap">
+  <h2>Who holds the keys</h2>
+  <div class="table-wrap" style="margin-top:20px"><table>
+    <thead><tr><th>Part</th><th>Keys are held by</th></tr></thead>
+    <tbody>
+      <tr><td>Agent</td><td>Its operator, in a seed file on their own machine</td></tr>
+      <tr><td>Seller</td><td>The seller, in a seed file on their own server</td></tr>
+      <tr><td>Settlement</td><td>Nobody in between: no CrackPay contract, account or service. Payments go from agent to seller inside AnomaPay's pool</td></tr>
+    </tbody>
+  </table></div>
+</div></section>
+
+<section><div class="wrap">
   <h2>Limits, stated plainly</h2>
   <ul class="plain">
     <li><strong>Funding is public.</strong> The operator's deposit into the shielded pool is an ordinary transaction. Topping up in round amounts, ahead of need, keeps it unlinkable to any purchase.</li>
     <li><strong>The seller sees an IP address.</strong> Network-level privacy is out of scope.</li>
-    <li><strong>Proving is hosted.</strong> Transfers are proven by Anoma's backend, so CrackPay inherits that service's trust and uptime.</li>
+    <li><strong>Proving is hosted.</strong> Transfers are signed on your machine but proven and relayed by Anoma's backend. It sees the details of a transfer, and CrackPay inherits its uptime.</li>
     <li><strong>The network fee is flat,</strong> about 0.014 USDT per transfer. Packs are priced in quarters and dollars, not cents.</li>
     <li><strong>It runs on mainnet.</strong> There is no BNB Smart Chain testnet for AnomaPay, so every payment is real USDT.</li>
   </ul>
@@ -87,7 +109,7 @@ app.use(<span class="s">"/v1/*"</span>, paywall.hono());</pre>
 
 <footer class="site"><div class="wrap">
   <span>CrackPay by Cracked Studios. Built for the BNB Privacy Hackathon, AnomaPay track.</span>
-  <span><a href="/docs.html">Docs</a> · <a href="/playground.html">Playground</a> · <a href="https://github.com/Onasachi/CrackPay-">Source</a></span>
+  <span><a href="/docs.html">Docs</a> · <a href="https://github.com/Onasachi/CrackPay-">Source</a></span>
 </div></footer>
 </body>
 </html>

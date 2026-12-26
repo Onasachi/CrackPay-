@@ -1,6 +1,6 @@
 # CrackPay on a server of your own
 
-The website with its playground (`web`, port 8400) and the demo API (`api`, port 8402), in containers
+The website (`web`, port 8400, static pages) and the demo API (`api`, port 8402), in containers
 next to a proxy on the same server that serves your domain over HTTPS. This follows the arrangement
 MuxLedger documents as "another app on the same server": the proxy reaches the two services on the
 network `neighbours`, and they reach the internet by a network of their own.
@@ -30,12 +30,10 @@ On the server, in `/opt/crackpay`:
 docker network create --internal --subnet 10.89.0.0/24 neighbours     # once, if it is not there
 cp deploy/crackpay.env.example deploy/crackpay.env && chmod 600 deploy/crackpay.env   # then fill it in
 docker compose -f deploy/docker-compose.yml up -d
-docker compose -f deploy/docker-compose.yml logs web | grep "fund the playground"
 ```
 
-The last line prints the Pay Address of the playground's agent. It starts empty: send it a dollar or
-two of USDT on BNB Smart Chain from anomapay.app. Whatever is there is what the public can spend,
-at most `PLAYGROUND_DAILY_LIMIT` a day.
+The API makes the seller's seed on its first start. Agents pay it from wallets of their own; the
+server holds no agent wallet.
 
 ## The proxy
 
@@ -51,28 +49,18 @@ crackpay.example.com {
 		reverse_proxy crackpay-api:8402
 	}
 	handle {
-		reverse_proxy crackpay-web:8400 {
-			flush_interval -1
-		}
+		reverse_proxy crackpay-web:8400
 	}
 }
 ```
 
-then `mux up -d --no-build --force-recreate proxy`. `flush_interval -1` lets the playground's steps
-reach the page as they happen.
-
-## The pages on Vercel
-
-The server serves the pages itself, so Vercel is optional. To serve them from Vercel instead, make a
-project with the root directory `apps/web/public`, set `CRACKPAY_API_BASE` there to this server's
-address (`https://crackpay.example.com`), and put the Vercel site's address in `ALLOWED_ORIGINS` here.
+then `mux up -d --no-build --force-recreate proxy`.
 
 ## The keys
 
-Two volumes hold the wallet seeds: `crackpay-seller-data` (the seller's seed and its sessions) and
-`crackpay-agent-data` (the playground agent's seed and its ledger). Back both up; whoever has a
-seed has its funds. A new server makes new seeds, so revenue on another machine stays with that
-machine's seed.
+One volume holds a wallet seed: `crackpay-seller-data` (the seller's seed and its sessions). Back it
+up; whoever has the seed has its funds. A new server makes a new seed, so revenue on another
+machine stays with that machine's seed.
 
 ## A new version
 

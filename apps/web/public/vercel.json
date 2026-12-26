@@ -1,5 +1,0 @@
-{
-  "buildCommand": "printf 'window.CRACKPAY_API_BASE = \"%s\";\n' \"$CRACKPAY_API_BASE\" > config.js",
-  "outputDirectory": ".",
-  "framework": null
-}

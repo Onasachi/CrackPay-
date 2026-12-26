@@ -19,7 +19,7 @@ payout from the treasury to an ordinary wallet, and the Express adapter.
 | `packages/client` | `fetch` for paid APIs: handles the 402, checks spending caps, pays, retries |
 | `packages/mcp` | MCP server over the client: `wallet_status`, `quote`, `pay_and_call`, `spending_report` |
 | `apps/demo-api` | A sample market-data API behind the paywall, with the seller's revenue view at `/seller` |
-| `apps/web` | The website: landing page, docs, and a playground that drives a real agent |
+| `apps/web` | The website: landing page and docs. Static, holds no keys |
 | `packages/spike` | Scripts that prove the headless flow against the live services |
 
 ## Selling an API
@@ -143,23 +143,22 @@ pnpm test        # paywall tests, against a fake chain
 pnpm typecheck
 ```
 
-## Website and playground
+## Website and live API
 
 ```bash
 pnpm demo:api     # sample API on :8402; prints the token for its /seller page
 pnpm web          # site on :8400
 ```
 
-The playground at `/playground.html` drives a real agent wallet against the demo
-API and streams each step of a purchase to the page. It spends real funds, so
-it is bounded by the agent's caps (`PLAYGROUND_MAX_PACK_PRICE`, default 0.25;
-`PLAYGROUND_DAILY_LIMIT`, default 0.60; the demo API is the only allowed seller)
-and by per-visitor rate limits. `DEMO_API_URL` and `CRACKPAY_AGENT` choose the
-API and the keyring it pays from.
+A live copy runs at https://crackpay.5-222-2-40.sslip.io: the site, and the paywalled sample API
+at `/v1/price/<symbol>`. Any agent can pay it from its own wallet by allowing the
+seller `crackpay.5-222-2-40.sslip.io`. There is no hosted wallet: the website is
+static and holds no keys, the agent's keys stay with its operator, and the seller's
+stay on the seller's server.
 
-The seller view at `http://localhost:8402/seller` shows revenue, packs sold,
-calls served and the treasury balance. Set `SELLER_ADMIN_TOKEN` to fix its
-access token; otherwise a random one is printed at startup.
+The seller view at `/seller` shows revenue, packs sold, calls served and the
+treasury balance. Set `SELLER_ADMIN_TOKEN` to fix its access token; otherwise a
+random one is printed at startup.
 
 ## What an observer sees
 

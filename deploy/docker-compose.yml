@@ -7,8 +7,7 @@
 #   cp deploy/crackpay.env.example deploy/crackpay.env && chmod 600 deploy/crackpay.env   # fill it in
 #   docker compose -f deploy/docker-compose.yml up -d
 #
-# The two services keep their wallet seeds in volumes of their own, so that the website, which the
-# public can reach, never holds the seller's keys.
+# Only the API holds a wallet: the seller's seed, in a volume of its own. The website is static.
 name: crackpay
 
 x-service: &service
@@ -48,22 +47,16 @@ services:
       retries: 4
       start_period: 40s
 
+  # Static pages only: no wallet, no keys, no settings.
   web:
     <<: *service
+    env_file: []
     working_dir: /app/apps/web
     environment:
-      CRACKPAY_HOME: /var/data
       PORT: "8400"
-      DEMO_API_URL: http://api:8402
-    volumes:
-      - agent-data:/var/data
     networks:
-      default:
       proxy:
         aliases: [crackpay-web]
-    depends_on:
-      api:
-        condition: service_healthy
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8400/healthz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
       interval: 15s
@@ -74,8 +67,6 @@ services:
 volumes:
   seller-data:
     name: ${SELLER_VOLUME:-crackpay-seller-data}
-  agent-data:
-    name: ${AGENT_VOLUME:-crackpay-agent-data}
 
 networks:
   proxy:

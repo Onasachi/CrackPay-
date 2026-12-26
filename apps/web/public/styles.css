@@ -110,29 +110,3 @@ footer.site .wrap { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-conte
 .docs article h3 { margin-top: 28px; }
 .docs article p, .docs article li { color: #c9c8c3; }
 @media (max-width: 820px) { .docs { grid-template-columns: 1fr; } .docs aside { display: none; } }
-
-/* playground */
-.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 24px 0; }
-.stat { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
-.stat .label { font: 600 0.72rem var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-.stat .value { font: 600 1.25rem var(--mono); margin-top: 4px; font-variant-numeric: tabular-nums; }
-.stat .sub { color: var(--muted); font-size: 0.82rem; }
-
-.controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-.controls input {
-  background: var(--panel); border: 1px solid var(--line); border-radius: 8px; color: var(--text);
-  padding: 10px 12px; font: 0.95rem var(--mono); width: 110px; text-transform: uppercase;
-}
-.log {
-  background: #08090b; border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px;
-  font: 0.86rem/1.6 var(--mono); min-height: 220px; max-height: 460px; overflow-y: auto; margin-top: 14px;
-}
-.log .row { display: grid; grid-template-columns: 64px 1fr; gap: 12px; padding: 2px 0; }
-.log .t { color: #5c6170; text-align: right; }
-.log .ok { color: var(--good); } .log .warn { color: var(--accent); } .log .err { color: var(--bad); }
-.log .dim { color: var(--muted); }
-.log pre { margin: 6px 0; padding: 10px 12px; font-size: 0.82rem; background: var(--panel); white-space: pre-wrap; word-break: break-word; }
-.pill { display: inline-block; font: 600 0.72rem var(--mono); padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
-.pill.completed { color: var(--good); border-color: #2c5a41; }
-.pill.failed { color: var(--bad); border-color: #5e2f2a; }
-.hash { font-family: var(--mono); font-size: 0.85em; }

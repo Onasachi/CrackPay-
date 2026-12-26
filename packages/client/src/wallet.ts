@@ -126,6 +126,8 @@ export const anomaWallet = (
         token.address,
         resources.filter(r => r.chainId === chain.chainId)
       );
+      // An empty wallet makes the SDK throw a bare error, not InsufficientResourcesError.
+      if (spendable.length === 0) throw new WalletShortError("The wallet holds none of this token");
       const { parameters, fee } = await buildTransfer({
         backend,
         chain,

@@ -11,7 +11,6 @@
   <a class="brand" href="/">crack<span>pay</span></a>
   <nav class="main" aria-label="Main">
     <a href="/docs.html" aria-current="page">Docs</a>
-    <a href="/playground.html">Playground</a>
     <a href="https://github.com/Onasachi/CrackPay-">GitHub</a>
   </nav>
 </div></header>
@@ -39,7 +38,7 @@ cd CrackPay-
 pnpm install
 pnpm spike:health     <span class="c"># checks the AnomaPay backend and indexer</span>
 pnpm demo:api         <span class="c"># a paywalled sample API on :8402</span>
-pnpm web              <span class="c"># this site and the playground on :8400</span></pre>
+pnpm web              <span class="c"># this site on :8400</span></pre>
 <p>To make a payment, an agent wallet needs shielded USDT. Run <code>pnpm spike:wallet agent</code> to create one and print its Pay Address, then send USDT to that address from <a href="https://anomapay.app">anomapay.app</a>. There is no testnet for AnomaPay on BNB Smart Chain: these are real funds, so start with a dollar or two.</p>
 
 <h2 id="seller">Sell an API</h2>
@@ -83,7 +82,7 @@ pnpm demo:sweep --send     <span class="c"># sweep sessions where the fee is und
 <p>The demo API also serves a private revenue page at <code>/seller</code>. It prints an access token when it starts.</p>
 
 <h2 id="agent">Pay from an agent</h2>
-<p>Add the MCP server to any MCP client. From the repository root:</p>
+<p>Add the MCP server to any MCP client. The wallet is created on your machine and its keys never leave it. To pay the live sample API, allow <code>crackpay.5-222-2-40.sslip.io</code> as a seller and call <code>https://crackpay.5-222-2-40.sslip.io/v1/price/BNB</code>.</p>
 <pre>{
   <span class="s">"mcpServers"</span>: {
     <span class="s">"crackpay"</span>: {
@@ -92,7 +91,7 @@ pnpm demo:sweep --send     <span class="c"># sweep sessions where the fee is und
       <span class="s">"env"</span>: {
         <span class="s">"CRACKPAY_MAX_PACK_PRICE"</span>: <span class="s">"0.25"</span>,
         <span class="s">"CRACKPAY_DAILY_LIMIT"</span>: <span class="s">"1"</span>,
-        <span class="s">"CRACKPAY_ALLOWED_SELLERS"</span>: <span class="s">"api.example.com"</span>
+        <span class="s">"CRACKPAY_ALLOWED_SELLERS"</span>: <span class="s">"crackpay.5-222-2-40.sslip.io"</span>
       }
     }
   }
@@ -175,7 +174,7 @@ WWW-Authenticate: CrackPay
 
 <footer class="site"><div class="wrap">
   <span>CrackPay by Cracked Studios.</span>
-  <span><a href="/">Home</a> · <a href="/playground.html">Playground</a> · <a href="https://github.com/Onasachi/CrackPay-">Source</a></span>
+  <span><a href="/">Home</a> · <a href="https://github.com/Onasachi/CrackPay-">Source</a></span>
 </div></footer>
 </body>
 </html>
