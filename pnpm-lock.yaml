@@ -39,6 +39,31 @@ importers:
         specifier: ^5.9.0
         version: 5.9.3
 
+  apps/web:
+    dependencies:
+      '@crackpay/client':
+        specifier: workspace:*
+        version: link:../../packages/client
+      '@crackpay/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@hono/node-server':
+        specifier: ^1.13.0
+        version: 1.19.20(hono@4.13.28)
+      hono:
+        specifier: ^4.6.0
+        version: 4.13.28
+      tsx:
+        specifier: ^4.19.0
+        version: 4.23.16
+    devDependencies:
+      '@types/node':
+        specifier: ^22.10.0
+        version: 22.20.8
+      typescript:
+        specifier: ^5.9.0
+        version: 5.9.3
+
   packages/client:
     dependencies:
       '@anomaorg/anoma-app-sdk':

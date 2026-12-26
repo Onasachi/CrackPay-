@@ -5,8 +5,9 @@ on BNB Smart Chain. An API answers unpaid requests with HTTP 402; an agent buys
 a pack of calls with one shielded payment and then spends it instantly.
 
 Status: both sides work. A seller can paywall an API and an agent can pay it
-through MCP. Sweep is priced but has not moved real funds yet; payout is untested. The website
-and playground are still to come.
+through MCP, both proven with real payments on BNB Smart Chain mainnet. The
+seller can sweep revenue to its treasury (run with real funds). Not yet run:
+payout from the treasury to an ordinary wallet, and the Express adapter.
 
 ## Layout
 
@@ -17,7 +18,8 @@ and playground are still to come.
 | `packages/server` | The paywall: 402 offers, session claims, access tokens, call metering |
 | `packages/client` | `fetch` for paid APIs: handles the 402, checks spending caps, pays, retries |
 | `packages/mcp` | MCP server over the client: `wallet_status`, `quote`, `pay_and_call`, `spending_report` |
-| `apps/demo-api` | A sample market-data API behind the paywall |
+| `apps/demo-api` | A sample market-data API behind the paywall, with the seller's revenue view at `/seller` |
+| `apps/web` | The website: landing page, docs, and a playground that drives a real agent |
 | `packages/spike` | Scripts that prove the headless flow against the live services |
 
 ## Selling an API
@@ -140,6 +142,31 @@ they are; their funds stay recoverable from the seed.
 pnpm test        # paywall tests, against a fake chain
 pnpm typecheck
 ```
+
+## Website and playground
+
+```bash
+pnpm demo:api     # sample API on :8402; prints the token for its /seller page
+pnpm web          # site on :8400
+```
+
+The playground at `/playground.html` drives a real agent wallet against the demo
+API and streams each step of a purchase to the page. It spends real funds, so
+it is bounded by the agent's caps (`PLAYGROUND_MAX_PACK_PRICE`, default 0.25;
+`PLAYGROUND_DAILY_LIMIT`, default 0.60; the demo API is the only allowed seller)
+and by per-visitor rate limits. `DEMO_API_URL` and `CRACKPAY_AGENT` choose the
+API and the keyring it pays from.
+
+The seller view at `http://localhost:8402/seller` shows revenue, packs sold,
+calls served and the treasury balance. Set `SELLER_ADMIN_TOKEN` to fix its
+access token; otherwise a random one is printed at startup.
+
+## What an observer sees
+
+Read from a public BSC node, a CrackPay purchase is a call from Anoma's relayer
+to the protocol contract with zero value and no ERC-20 transfer events: no
+buyer, no seller, no amount. The number of events does vary with the number of
+resources in the transfer.
 
 ## Spike
 

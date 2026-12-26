@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CrackPay: private pay-per-call for AI agents</title>
+<meta name="description" content="A drop-in paywall that lets any API charge AI agents through AnomaPay's shielded pool on BNB Smart Chain, and an MCP server that lets any agent pay it.">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header class="site"><div class="wrap">
+  <a class="brand" href="/">crack<span>pay</span></a>
+  <nav class="main" aria-label="Main">
+    <a href="/docs.html">Docs</a>
+    <a href="/playground.html">Playground</a>
+    <a href="https://github.com/Onasachi/CrackPay-">GitHub</a>
+  </nav>
+</div></header>
+
+<main>
+<div class="wrap hero">
+  <p class="eyebrow">Built on AnomaPay · BNB Smart Chain</p>
+  <h1>Agents pay for APIs. Nobody sees what they buy.</h1>
+  <p class="lede">On a public chain, an agent's payment history is a map of its strategy: which data it buys, from whom, how often. CrackPay settles through AnomaPay's shielded pool, so the map is never drawn.</p>
+  <div class="actions">
+    <a class="btn primary" href="/playground.html">Try the live playground</a>
+    <a class="btn" href="/docs.html#seller">Paywall an API in 3 lines</a>
+  </div>
+</div>
+
+<section><div class="wrap">
+  <h2>How a purchase works</h2>
+  <p>A shielded transfer takes about 20 seconds to prove, too slow to sit inside every request. So an agent buys a pack of calls with one private payment, then spends it instantly.</p>
+  <div class="grid four" style="margin-top:24px">
+    <div class="card"><span class="num">01</span><h3>Ask</h3><p>The agent calls the API. With no credentials it gets HTTP 402 and an offer: packs, prices, and a Pay Address made for this purchase alone.</p></div>
+    <div class="card"><span class="num">02</span><h3>Pay</h3><p>The agent checks the offer against its spending caps and sends one shielded payment. The chain shows that the pool was used, and nothing else.</p></div>
+    <div class="card"><span class="num">03</span><h3>Claim</h3><p>The seller finds the payment at that address, credits the pack and returns an access token with the first result.</p></div>
+    <div class="card"><span class="num">04</span><h3>Spend</h3><p>Every later call is ordinary HTTP, answered in milliseconds, until the pack runs out.</p></div>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <h2>Two sides, both small</h2>
+  <div class="grid two" style="margin-top:20px">
+    <div class="card">
+      <h3>If you sell an API</h3>
+      <p>Add middleware to an Express or Hono app. You get paid in USDT, a private revenue view, and payouts to your own wallet. No smart contract to deploy.</p>
+<pre><span class="k">const</span> verifier = createVerifier({ masterSeed });
+<span class="k">const</span> paywall = createPaywall({ seller, verifier, store, packs });
+app.use(<span class="s">"/v1/*"</span>, paywall.hono());</pre>
+    </div>
+    <div class="card">
+      <h3>If you run an agent</h3>
+      <p>Add one MCP server. The agent gets a shielded balance and four tools. You set the spending caps in the server's config, where nothing the model reads can raise them.</p>
+<pre><span class="s">"crackpay"</span>: {
+  <span class="s">"command"</span>: <span class="s">"pnpm"</span>, <span class="s">"args"</span>: [<span class="s">"mcp"</span>],
+  <span class="s">"env"</span>: { <span class="s">"CRACKPAY_DAILY_LIMIT"</span>: <span class="s">"1"</span> }
+}</pre>
+    </div>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <h2>What each party can see</h2>
+  <div class="table-wrap" style="margin-top:20px"><table>
+    <thead><tr><th>Observer</th><th>Sees</th><th>Does not see</th></tr></thead>
+    <tbody>
+      <tr><td>Anyone watching the chain</td><td>That the shielded pool was used</td><td>Sender, recipient, amount, or that an API was bought</td></tr>
+      <tr><td>The seller</td><td>A payment of the right amount for a session, and the calls made</td><td>The agent's wallet, balance, or other purchases</td></tr>
+      <tr><td>Other sellers</td><td>Nothing</td><td>That the agent buys from anyone else</td></tr>
+      <tr><td>The agent's operator</td><td>Their own full purchase log, kept on their machine</td><td></td></tr>
+    </tbody>
+  </table></div>
+</div></section>
+
+<section><div class="wrap">
+  <h2>Limits, stated plainly</h2>
+  <ul class="plain">
+    <li><strong>Funding is public.</strong> The operator's deposit into the shielded pool is an ordinary transaction. Topping up in round amounts, ahead of need, keeps it unlinkable to any purchase.</li>
+    <li><strong>The seller sees an IP address.</strong> Network-level privacy is out of scope.</li>
+    <li><strong>Proving is hosted.</strong> Transfers are proven by Anoma's backend, so CrackPay inherits that service's trust and uptime.</li>
+    <li><strong>The network fee is flat,</strong> about 0.014 USDT per transfer. Packs are priced in quarters and dollars, not cents.</li>
+    <li><strong>It runs on mainnet.</strong> There is no BNB Smart Chain testnet for AnomaPay, so every payment is real USDT.</li>
+  </ul>
+</div></section>
+</main>
+
+<footer class="site"><div class="wrap">
+  <span>CrackPay by Cracked Studios. Built for the BNB Privacy Hackathon, AnomaPay track.</span>
+  <span><a href="/docs.html">Docs</a> · <a href="/playground.html">Playground</a> · <a href="https://github.com/Onasachi/CrackPay-">Source</a></span>
+</div></footer>
+</body>
+</html>

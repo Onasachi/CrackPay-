@@ -15,6 +15,7 @@
     "demo:api": "pnpm --filter @crackpay/demo-api start",
     "test": "pnpm -r --if-present test",
     "mcp": "pnpm --silent --filter @crackpay/mcp start",
-    "demo:sweep": "pnpm --silent --filter @crackpay/demo-api sweep"
+    "demo:sweep": "pnpm --silent --filter @crackpay/demo-api sweep",
+    "web": "pnpm --filter @crackpay/web start"
   }
 }

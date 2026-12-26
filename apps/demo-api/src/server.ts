@@ -2,23 +2,27 @@
  * Demo seller: a market-data API behind the CrackPay paywall.
  * The quotes are generated sample data, not real prices.
  */
-import { mkdirSync } from "node:fs";
+import { randomBytes, timingSafeEqual } from "node:crypto";
+import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { serve } from "@hono/node-server";
 import { keyDir, loadOrCreateSeed } from "@crackpay/core";
 import { createPaywall, SqliteSessionStore } from "@crackpay/server";
 import { createVerifier } from "@crackpay/verifier";
 import { Hono } from "hono";
+import { formatUnits } from "viem";
 
 const dataDir = dirname(keyDir());
 mkdirSync(dataDir, { recursive: true });
 
 // The whole integration: a verifier, a paywall, one `use`.
 const verifier = createVerifier({ masterSeed: loadOrCreateSeed("seller").seed });
+const store = new SqliteSessionStore(join(dataDir, "demo-api.sqlite"));
 const paywall = createPaywall({
   seller: "crackpay-demo-api",
   verifier,
-  store: new SqliteSessionStore(join(dataDir, "demo-api.sqlite")),
+  store,
   packs: [
     // Priced well above the flat ~0.014 network fee the seller pays to sweep a pack.
     { id: "starter", calls: 25, price: "0.25" },
@@ -36,6 +40,58 @@ app.get("/", c =>
     note: "Sample data. Unpaid requests get HTTP 402 with a shielded payment offer.",
   })
 );
+
+// The seller's private revenue view. The token is the only thing guarding it.
+const adminToken = process.env.SELLER_ADMIN_TOKEN ?? randomBytes(18).toString("base64url");
+const sellerPage = readFileSync(
+  join(dirname(fileURLToPath(import.meta.url)), "../public/seller.html"),
+  "utf8"
+);
+app.get("/seller", c => c.html(sellerPage));
+app.get("/seller/api/revenue", async c => {
+  const given = Buffer.from(c.req.header("authorization")?.replace(/^Bearer\s+/i, "") ?? "");
+  const expected = Buffer.from(adminToken);
+  if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
+    return c.json({ error: "unauthorized" }, 401);
+  }
+  const [{ token, chain }, sessions, treasury] = await Promise.all([
+    verifier.asset(),
+    store.list(),
+    verifier.treasury().catch(() => undefined),
+  ]);
+  const show = (amount: bigint) => formatUnits(amount, token.decimals);
+  const paid = sessions.filter(s => s.status === "paid");
+  const revenue = paid.reduce((sum, s) => sum + BigInt(s.paidAmount ?? "0"), 0n);
+  const since = Date.now() - 24 * 60 * 60_000;
+  return c.json({
+    token: token.symbol,
+    network: chain.network,
+    explorerUrl: chain.explorerUrl ?? "https://bscscan.com",
+    totals: {
+      packsSold: paid.length,
+      revenue: show(revenue),
+      revenue24h: show(
+        paid
+          .filter(s => (s.paidAt ?? 0) >= since)
+          .reduce((sum, s) => sum + BigInt(s.paidAmount ?? "0"), 0n)
+      ),
+      callsSold: paid.reduce((sum, s) => sum + s.callsTotal, 0),
+      callsServed: paid.reduce((sum, s) => sum + s.callsTotal - s.callsRemaining, 0),
+      openOffers: await store.countOpen(Date.now()),
+      unpaidOffers: sessions.length - paid.length,
+    },
+    treasury: treasury && { balance: show(treasury.balance) },
+    sessions: paid.slice(0, 50).map(s => ({
+      id: s.id.slice(0, 8),
+      paidAt: s.paidAt && new Date(s.paidAt).toISOString(),
+      pack: s.packId,
+      paid: show(BigInt(s.paidAmount ?? "0")),
+      callsUsed: s.callsTotal - s.callsRemaining,
+      callsTotal: s.callsTotal,
+      transactionHashes: s.transactionHashes.map(h => `0x${h.replace(/^0x/i, "").toLowerCase()}`),
+    })),
+  });
+});
 
 app.use("/v1/*", paywall.hono());
 
@@ -60,6 +116,9 @@ app.onError((error, c) => {
 });
 
 const port = Number(process.env.PORT ?? 8402);
-serve({ fetch: app.fetch, port }, () =>
-  console.log(`demo API on http://localhost:${port}  (try GET /v1/price/BNB)`)
-);
+serve({ fetch: app.fetch, port }, () => {
+  console.log(`demo API on http://localhost:${port}  (try GET /v1/price/BNB)`);
+  console.log(
+    `seller view on http://localhost:${port}/seller  ${process.env.SELLER_ADMIN_TOKEN ? "(token from SELLER_ADMIN_TOKEN)" : `token: ${adminToken}`}`
+  );
+});
