@@ -7,7 +7,9 @@
  */
 import { createHmac } from "node:crypto";
 import {
+  decodePayAddress,
   getPayAddressFromKeyring,
+  isValidPayAddress,
   getUserPublicKeysFromKeyring,
   InsufficientResourcesError,
   type SupportedChainConfig,
@@ -56,14 +58,20 @@ export interface PaymentVerifier {
 
 /** A payment verifier that can also move the seller's money. */
 export interface Verifier extends PaymentVerifier {
-  /** The seller's main keyring, where swept payments collect. */
-  treasury(): Promise<{ payAddress: string; balance: bigint }>;
+  /**
+   * Where swept payments collect. A hot treasury is the keyring of the master
+   * seed. A cold one is an outside wallet: its balance is not visible from here.
+   */
+  treasury(): Promise<
+    | { custody: "hot"; payAddress: string; balance: bigint }
+    | { custody: "cold"; payAddress: string; balance: null }
+  >;
   /**
    * Moves a session's unspent payment to the treasury, less the network fee.
    * With `send: false` it only prices the move.
    */
   sweep(sessionId: string, options: { send: boolean }): Promise<SweepResult>;
-  /** Withdraws from the treasury to an ordinary wallet address. */
+  /** Withdraws from a hot treasury to an ordinary wallet address. Throws when the treasury is cold. */
   payout(options: { to: Address; amount: bigint; send: boolean }): Promise<PayoutResult>;
 }
 
@@ -97,6 +105,12 @@ export type VerifierOptions = {
   masterSeed: Uint8Array<ArrayBuffer>;
   network?: string;
   token?: string;
+  /**
+   * A cold treasury: the Pay Address of a wallet whose seed is kept off this
+   * machine. Sweeps go there, and this machine can then neither see nor spend
+   * what was swept. Without it, sweeps collect in the keyring of `masterSeed`.
+   */
+  treasuryPayAddress?: string;
   backend?: BackendClient;
   indexer?: IndexerClient;
 };
@@ -108,10 +122,15 @@ export const createVerifier = (options: VerifierOptions): Verifier => {
     masterSeed,
     network = "bsc",
     token: tokenSymbol = "USDT",
+    treasuryPayAddress,
     backend = new BackendClient(),
     indexer = new IndexerClient(),
   } = options;
   if (masterSeed.length !== 32) throw new Error("masterSeed must be 32 bytes");
+  if (treasuryPayAddress !== undefined && !isValidPayAddress(treasuryPayAddress)) {
+    // Refuse to start: a mistyped address would send revenue where nobody can spend it.
+    throw new Error("treasuryPayAddress is not a valid Pay Address");
+  }
 
   let cached: { at: number; chains: SupportedChainConfig[]; asset: Asset } | undefined;
   const config = async () => {
@@ -155,10 +174,14 @@ export const createVerifier = (options: VerifierOptions): Verifier => {
       createHmac("sha256", masterSeed).update(`crackpay:secret:${label}`).digest(),
 
     async treasury() {
+      if (treasuryPayAddress) {
+        return { custody: "cold", payAddress: treasuryPayAddress, balance: null };
+      }
       const { chains, asset } = await config();
       const main = keyringFromSeed(masterSeed);
       const { resources } = await fetchUnspentResources(indexer, main, chains);
       return {
+        custody: "hot",
         payAddress: getPayAddressFromKeyring(main),
         balance: resources
           .filter(r => isPaymentTo({ ...r, spent: false }, main, asset.chain, asset.token))
@@ -185,7 +208,9 @@ export const createVerifier = (options: VerifierOptions): Verifier => {
         token: asset.token,
         to: {
           type: "AnomaAddress",
-          userPublicKeys: getUserPublicKeysFromKeyring(keyringFromSeed(masterSeed)),
+          userPublicKeys: treasuryPayAddress
+            ? decodePayAddress(treasuryPayAddress)
+            : getUserPublicKeysFromKeyring(keyringFromSeed(masterSeed)),
         },
       }).catch(error => {
         if (error instanceof InsufficientResourcesError) return undefined;
@@ -205,6 +230,11 @@ export const createVerifier = (options: VerifierOptions): Verifier => {
     },
 
     async payout({ to, amount, send }) {
+      if (treasuryPayAddress) {
+        throw new Error(
+          "The treasury is cold: its seed is not on this machine. Pay out from the wallet that holds it."
+        );
+      }
       const { chains, asset } = await config();
       const main = keyringFromSeed(masterSeed);
       const { resources } = await fetchUnspentResources(indexer, main, chains);

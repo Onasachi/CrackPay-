@@ -143,6 +143,31 @@ pnpm test        # paywall tests, against a fake chain
 pnpm typecheck
 ```
 
+### Cold treasury
+
+The API server's seed can spend whatever it holds, so a break-in there costs the
+seller everything that has been swept. A cold treasury removes that: sweeps go to
+a wallet whose seed is kept somewhere else.
+
+```bash
+# on a machine that is not the API server
+pnpm spike:wallet treasury          # makes the wallet, prints its Pay Address
+
+# on the API server
+TREASURY_PAY_ADDRESS=<that Pay Address> pnpm demo:api
+TREASURY_PAY_ADDRESS=<that Pay Address> pnpm demo:sweep --send
+
+# back on the first machine
+pnpm spike:wallet treasury                                         # the balance
+pnpm spike:transfer --from treasury --to 0x… --amount 1 --send     # withdraw to an ordinary wallet
+```
+
+In code it is `createVerifier({ masterSeed, treasuryPayAddress })`. With it set,
+the server cannot see the treasury's balance, `payout()` refuses, and a break-in
+exposes only payments that have not been swept yet. A mistyped address stops the
+server from starting. Sweeps to a cold treasury have been priced against the live
+network but not yet sent.
+
 ## Website and live API
 
 ```bash

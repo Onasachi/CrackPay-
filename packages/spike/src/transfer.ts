@@ -1,7 +1,7 @@
 /**
  * Spike step 3: one headless shielded transfer, timed.
  *
- *   pnpm spike:transfer --to <pay address | keyring name> --amount 0.05 \
+ *   pnpm spike:transfer --to <pay address | keyring name | 0x wallet> --amount 0.05 \
  *        [--token USDT] [--network bsc] [--from agent] [--send]
  *
  * Without --send this only builds the transaction and quotes the fee.
@@ -29,7 +29,7 @@ import {
   loadOrCreateSeed,
   waitForTransaction,
 } from "@crackpay/core";
-import { formatUnits, parseUnits } from "viem";
+import { formatUnits, isAddress, parseUnits } from "viem";
 
 const { values } = parseArgs({
   options: {
@@ -51,9 +51,17 @@ const backend = new BackendClient();
 const indexer = new IndexerClient();
 
 const sender = keyringFromSeed(loadOrCreateSeed(values.from).seed);
-const receiverKeys = isValidPayAddress(values.to)
-  ? decodePayAddress(values.to)
-  : getUserPublicKeysFromKeyring(keyringFromSeed(loadOrCreateSeed(values.to).seed));
+// A 0x address withdraws from the shielded pool to an ordinary wallet.
+const evmReceiver = isAddress(values.to) ? values.to : undefined;
+if (!evmReceiver && !isValidPayAddress(values.to) && !/^[a-z0-9_-]{1,32}$/i.test(values.to)) {
+  console.error("--to is not a Pay Address, a 0x wallet address or a keyring name");
+  process.exit(1);
+}
+const receiverKeys = evmReceiver
+  ? undefined
+  : isValidPayAddress(values.to)
+    ? decodePayAddress(values.to)
+    : getUserPublicKeysFromKeyring(keyringFromSeed(loadOrCreateSeed(values.to).seed));
 
 const chains = await fetchChains(backend);
 const chain = findChain(chains, values.network);
@@ -85,7 +93,11 @@ const { parameters, fee } = await buildTransfer({
   keyring: sender,
   resources: spendable,
   token,
-  receivers: [{ type: "AnomaAddress", userPublicKeys: receiverKeys, quantity }],
+  receivers: [
+    evmReceiver
+      ? { type: "EvmAddress", address: evmReceiver, quantity }
+      : { type: "AnomaAddress", userPublicKeys: receiverKeys!, quantity },
+  ],
 });
 console.log(
   `send  ${values.amount} ${token.symbol} + fee ${formatUnits(fee, token.decimals)} ${token.symbol}  (${parameters.resources.length} resources, built in ${(performance.now() - tBuild).toFixed(0)} ms)`

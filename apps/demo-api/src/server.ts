@@ -17,7 +17,11 @@ const dataDir = dirname(keyDir());
 mkdirSync(dataDir, { recursive: true });
 
 // The whole integration: a verifier, a paywall, one `use`.
-const verifier = createVerifier({ masterSeed: loadOrCreateSeed("seller").seed });
+const verifier = createVerifier({
+  masterSeed: loadOrCreateSeed("seller").seed,
+  // Set to keep swept revenue in a wallet whose seed is not on this server.
+  treasuryPayAddress: process.env.TREASURY_PAY_ADDRESS || undefined,
+});
 const store = new SqliteSessionStore(join(dataDir, "demo-api.sqlite"));
 const paywall = createPaywall({
   seller: "crackpay-demo-api",
@@ -81,7 +85,11 @@ app.get("/seller/api/revenue", async c => {
       openOffers: await store.countOpen(Date.now()),
       unpaidOffers: sessions.length - paid.length,
     },
-    treasury: treasury && { balance: show(treasury.balance) },
+    treasury: treasury && {
+      custody: treasury.custody,
+      balance: treasury.balance === null ? null : show(treasury.balance),
+      payAddress: `${treasury.payAddress.slice(0, 12)}…${treasury.payAddress.slice(-6)}`,
+    },
     sessions: paid.slice(0, 50).map(s => ({
       id: s.id.slice(0, 8),
       paidAt: s.paidAt && new Date(s.paidAt).toISOString(),

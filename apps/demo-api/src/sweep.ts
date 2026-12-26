@@ -1,5 +1,6 @@
 /**
- * Collects the demo seller's session payments into its treasury keyring.
+ * Collects the demo seller's session payments into its treasury: the cold
+ * wallet named by TREASURY_PAY_ADDRESS, or else the seller's own keyring.
  *
  *   pnpm demo:sweep                  price every sweep, send nothing
  *   pnpm demo:sweep --send           sweep the sessions worth sweeping
@@ -17,7 +18,11 @@ import { formatUnits } from "viem";
 const send = process.argv.includes("--send");
 const maxFeeArg = process.argv.indexOf("--max-fee");
 const maxFeePercent = BigInt(maxFeeArg > 0 ? process.argv[maxFeeArg + 1]! : "10");
-const verifier = createVerifier({ masterSeed: loadOrCreateSeed("seller").seed });
+const verifier = createVerifier({
+  masterSeed: loadOrCreateSeed("seller").seed,
+  // Set to keep swept revenue in a wallet whose seed is not on this server.
+  treasuryPayAddress: process.env.TREASURY_PAY_ADDRESS || undefined,
+});
 const store = new SqliteSessionStore(join(dirname(keyDir()), "demo-api.sqlite"));
 const { token } = await verifier.asset();
 const show = (amount: bigint) => formatUnits(amount, token.decimals);
@@ -50,4 +55,8 @@ console.log(
   `\n${send ? "collected" : "would collect"} ${show(collected)} ${token.symbol}, fees ${show(fees)}`
 );
 if (skipped > 0n) console.log(`left in sessions: ${show(skipped)} ${token.symbol}`);
-console.log(`treasury holds ${show(treasury.balance)} ${token.symbol}`);
+console.log(
+  treasury.custody === "cold"
+    ? `cold treasury ${treasury.payAddress.slice(0, 12)}…: its balance is only visible from the wallet that holds its seed`
+    : `treasury holds ${show(treasury.balance)} ${token.symbol} (hot: its seed is on this machine)`
+);

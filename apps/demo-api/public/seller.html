@@ -62,7 +62,7 @@ button.quiet { background:var(--panel); border-color:var(--line); color:var(--te
       <div class="stat"><div class="label">Revenue</div><div class="value" id="revenue"></div><div class="sub" id="revenue24"></div></div>
       <div class="stat"><div class="label">Packs sold</div><div class="value" id="packs"></div><div class="sub" id="offers"></div></div>
       <div class="stat"><div class="label">Calls served</div><div class="value" id="served"></div><div class="sub" id="sold"></div></div>
-      <div class="stat"><div class="label">Treasury</div><div class="value" id="treasury"></div><div class="sub">swept and ready to pay out</div></div>
+      <div class="stat"><div class="label">Treasury</div><div class="value" id="treasury"></div><div class="sub" id="treasury-sub"></div></div>
     </div>
     <h2>Paid sessions</h2>
     <div class="table-wrap"><table>
@@ -96,7 +96,9 @@ async function load() {
   $("offers").textContent = d.totals.unpaidOffers + " offers never paid";
   $("served").textContent = d.totals.callsServed;
   $("sold").textContent = "of " + d.totals.callsSold + " sold";
-  $("treasury").textContent = d.treasury ? short(d.treasury.balance) + " " + d.token : "unavailable";
+  if (!d.treasury) { $("treasury").textContent = "unavailable"; $("treasury-sub").textContent = ""; }
+  else if (d.treasury.custody === "cold") { $("treasury").textContent = "Cold"; $("treasury-sub").textContent = "swept to " + d.treasury.payAddress + ", not spendable from this server"; }
+  else { $("treasury").textContent = short(d.treasury.balance) + " " + d.token; $("treasury-sub").textContent = "hot: this server can spend it"; }
   const rows = $("rows"); rows.replaceChildren();
   if (!d.sessions.length) { const r = el("tr"); const c = el("td", "", "No paid sessions yet."); c.colSpan = 6; r.append(c); rows.append(r); }
   for (const s of d.sessions) {

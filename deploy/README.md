@@ -62,6 +62,16 @@ One volume holds a wallet seed: `crackpay-seller-data` (the seller's seed and it
 up; whoever has the seed has its funds. A new server makes a new seed, so revenue on another
 machine stays with that machine's seed.
 
+To keep revenue out of reach of this server, set `TREASURY_PAY_ADDRESS` to the Pay Address of a
+wallet made elsewhere (`pnpm spike:wallet treasury`, on your own machine), and sweep:
+
+```sh
+docker compose -f deploy/docker-compose.yml run --rm api node --import tsx src/sweep.ts          # prices it
+docker compose -f deploy/docker-compose.yml run --rm api node --import tsx src/sweep.ts --send
+```
+
+The server's seed then guards only payments that have not been swept yet.
+
 ## A new version
 
 ```sh

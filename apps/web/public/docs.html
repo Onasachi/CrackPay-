@@ -79,6 +79,25 @@ pnpm demo:sweep --send     <span class="c"># sweep sessions where the fee is und
   </tbody>
 </table></div>
 <div class="note">Sweeping has been run with real funds. Payout to an ordinary wallet is written but has not been run yet.</div>
+
+<h3>Cold treasury</h3>
+<p>The API server's seed can spend whatever it holds, so by default a break-in there costs the seller everything that has been swept. A cold treasury removes that: sweeps go to a wallet whose seed is kept somewhere else.</p>
+<pre><span class="c"># on a machine that is not the API server</span>
+pnpm spike:wallet treasury          <span class="c"># makes the wallet, prints its Pay Address</span>
+
+<span class="c"># on the API server</span>
+TREASURY_PAY_ADDRESS=&lt;that Pay Address&gt; pnpm demo:sweep --send
+
+<span class="c"># back on the first machine: check the balance, withdraw to an ordinary wallet</span>
+pnpm spike:wallet treasury
+pnpm spike:transfer --from treasury --to 0x… --amount 1 --send</pre>
+<pre><span class="k">const</span> verifier = createVerifier({ masterSeed, treasuryPayAddress });</pre>
+<ul class="plain">
+  <li><strong>The server can no longer spend swept revenue,</strong> or even see the treasury's balance. <code>payout()</code> refuses.</li>
+  <li><strong>A break-in exposes only what has not been swept yet.</strong> Sweep often to keep that small.</li>
+  <li><strong>A mistyped address stops the server from starting,</strong> rather than sending revenue where nobody can spend it.</li>
+</ul>
+<div class="note">Sweeps to a cold treasury have been priced against the live network but not yet sent.</div>
 <p>The demo API also serves a private revenue page at <code>/seller</code>. It prints an access token when it starts.</p>
 
 <h2 id="agent">Pay from an agent</h2>
