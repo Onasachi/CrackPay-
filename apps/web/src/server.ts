@@ -10,6 +10,8 @@
  *   CRACKPAY_AGENT              keyring the playground pays from, default "agent"
  *   PLAYGROUND_MAX_PACK_PRICE   default 0.25
  *   PLAYGROUND_DAILY_LIMIT      default 0.60 (two starter packs a day)
+ *   TRUSTED_PROXY_IPS           proxies believed about who is asking, comma-separated
+ *   ALLOWED_ORIGINS             other sites whose pages may call the API, comma-separated
  */
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -25,8 +27,10 @@ import {
 } from "@crackpay/client";
 import { Header, initAnoma, keyDir, keyringFromSeed, loadOrCreateSeed } from "@crackpay/core";
 import { serve } from "@hono/node-server";
+import { getConnInfo } from "@hono/node-server/conninfo";
 import { serveStatic } from "@hono/node-server/serve-static";
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
+import { cors } from "hono/cors";
 
 const env = process.env;
 const demoApi = new URL(env.DEMO_API_URL ?? "http://localhost:8402");
@@ -68,8 +72,25 @@ const offersPerVisitor = limiter(4, 60_000);
 
 const app = new Hono();
 
-const visitor = (c: { req: { header: (name: string) => string | undefined } }) =>
-  c.req.header("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
+const list = (value: string | undefined) =>
+  (value ?? "").split(",").map(v => v.trim()).filter(Boolean);
+const trustedProxies = new Set(list(env.TRUSTED_PROXY_IPS));
+const allowedOrigins = list(env.ALLOWED_ORIGINS);
+
+/**
+ * Who is asking, for the rate limits. X-Forwarded-For is believed only from a
+ * trusted proxy, and then only the last entry: the one that proxy added.
+ */
+const visitor = (c: Context) => {
+  const peer = (getConnInfo(c).remote.address ?? "unknown").replace(/^::ffff:/, "");
+  if (!trustedProxies.has(peer)) return peer;
+  return c.req.header("x-forwarded-for")?.split(",").pop()?.trim() || peer;
+};
+
+app.get("/healthz", c => c.text("ok"));
+if (allowedOrigins.length) {
+  app.use("/api/*", cors({ origin: allowedOrigins, allowMethods: ["GET", "POST"] }));
+}
 
 const priceUrl = (symbol: unknown) => {
   const clean = String(symbol ?? "BNB").toUpperCase();
@@ -220,8 +241,12 @@ app.get("/playground", c => c.redirect("/playground.html"));
 app.use("/*", serveStatic({ root: publicDir, rewriteRequestPath: path => (path === "/" ? "/index.html" : path) }));
 
 const port = Number(env.PORT ?? 8400);
-serve({ fetch: app.fetch, port }, () =>
+serve({ fetch: app.fetch, port }, () => {
   console.log(
     `web on http://localhost:${port}  (playground agent "${agentName}", max ${caps.maxPackPrice}/pack, ${caps.dailyLimit}/day, buying from ${demoApi.host})`
-  )
-);
+  );
+  client
+    .walletStatus()
+    .then(w => console.log(`to fund the playground, send USDT on BSC to this Pay Address: ${w.payAddress}`))
+    .catch(() => console.log("could not read the playground wallet yet"));
+});

@@ -33,6 +33,7 @@ const paywall = createPaywall({
 
 const app = new Hono();
 
+app.get("/healthz", c => c.text("ok"));
 app.get("/", c =>
   c.json({
     name: "CrackPay demo API",

@@ -6,3 +6,5 @@ dist/
 # local keyrings and seeds: never commit
 .crackpay/
 *.sqlite
+# deployment settings with secrets
+deploy/*.env
