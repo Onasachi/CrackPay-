@@ -4,10 +4,22 @@ A shielded pay-per-call rail for AI agents, built on AnomaPay's shielded pool
 on BNB Smart Chain. An API answers unpaid requests with HTTP 402; an agent buys
 a pack of calls with one shielded payment and then spends it instantly.
 
-Status: both sides work. A seller can paywall an API and an agent can pay it
-through MCP, both proven with real payments on BNB Smart Chain mainnet. The
-seller can sweep revenue to its treasury (run with real funds). Not yet run:
-payout from the treasury to an ordinary wallet, and the Express adapter.
+Status: live on BNB Smart Chain mainnet. A seller can paywall an API and an
+agent can pay it through MCP. A public copy runs at
+https://crackpay.5-222-2-40.sslip.io with a cold treasury: it has taken a real
+payment from an agent and swept it, by itself, to a wallet whose key is not on
+the server. Not yet run: payout from a hot treasury to an ordinary wallet, and
+the Express adapter.
+
+### What is real and what is sample
+
+| Part | Status |
+| --- | --- |
+| Payments, sweeps, fees | Real USDT on BNB Smart Chain mainnet. AnomaPay has no testnet |
+| The 402 offers, sessions, call metering, spending caps | Real, running on the live server |
+| Prices returned by the demo API (`/v1/price/<symbol>`) | **Sample data.** Deterministic placeholders, marked `"sample": true` in every response |
+| The chain in `pnpm test` | **A fake.** Unit tests do not touch the network |
+| Proving and indexing | Hosted by Anoma, not by CrackPay |
 
 ## Layout
 
@@ -218,6 +230,17 @@ seller `crackpay.5-222-2-40.sslip.io`. There is no hosted wallet: the website is
 static and holds no keys, the agent's keys stay with its operator, and the seller's
 stay on the seller's server.
 
+A run against that server on 28 December 2026, from an agent wallet on a laptop:
+
+| Step | Result |
+| --- | --- |
+| Agent buys the starter pack through MCP | 0.25 USDT plus 0.0138 fee; first call answered after 41 s |
+| Second call on the same pack | answered in 0.3 s |
+| Server sweeps the session to the cold treasury, unprompted | 0.2368 USDT arrived; the sweep cost 5.3% of the sale |
+
+The purchase is transaction
+`0x79385c62cbe04e6d722fae0d48f439e225ce64cb6d98493e899ae388561dfe11`.
+
 The seller view at `/seller` shows revenue, packs sold, calls served and the
 treasury balance. Set `SELLER_ADMIN_TOKEN` to fix its access token; otherwise a
 random one is printed at startup.
@@ -227,7 +250,8 @@ random one is printed at startup.
 Read from a public BSC node, a CrackPay purchase is a call from Anoma's relayer
 to the protocol contract with zero value and no ERC-20 transfer events: no
 buyer, no seller, no amount. The number of events does vary with the number of
-resources in the transfer.
+resources in the transfer. The live purchase above has 9 events, all from the
+protocol contract, and none is a token transfer.
 
 ## Spike
 

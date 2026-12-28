@@ -185,11 +185,13 @@ WWW-Authenticate: CrackPay
   <tbody>
     <tr><td>402 with an offer (registers new receiving keys)</td><td class="num">about 3.5 s</td></tr>
     <tr><td>Shielded payment, submit to confirmed</td><td class="num">about 18 s</td></tr>
-    <tr><td>First paid call through the MCP server, end to end</td><td class="num">34 to 36 s</td></tr>
-    <tr><td>Every later call on the pack</td><td class="num">1 to 3 ms</td></tr>
+    <tr><td>First paid call through the MCP server, end to end</td><td class="num">34 to 41 s</td></tr>
+    <tr><td>Every later call on the pack, same machine</td><td class="num">1 to 3 ms</td></tr>
+    <tr><td>Every later call on the pack, over the internet</td><td class="num">about 0.3 s</td></tr>
     <tr><td>Network fee per transfer</td><td class="num">about 0.014 USDT</td></tr>
   </tbody>
 </table></div>
+<p>On 28 December 2026 an agent on a laptop bought a 0.25 USDT pack from the live API. The server swept the payment to its cold treasury without being asked, and 0.2368 USDT arrived there: the sweep cost 5.3% of the sale. The purchase is transaction <code>0x7938…fe11</code>; on-chain it shows 9 events from Anoma's protocol contract and no token transfer.</p>
 <p>The hosted proving service sometimes drops connections, and one transfer in our tests failed with an internal error after 160 seconds. Nothing was spent, and the retry succeeded. The client retries connections and treats a rejected transfer as unspent.</p>
 
 <h2 id="keys">Keys and safety</h2>
