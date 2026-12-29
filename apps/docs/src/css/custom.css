@@ -6,12 +6,12 @@
 @font-face { font-family: "JetBrains Mono"; src: url("./fonts/JetBrainsMono-Variable.woff2") format("woff2"); font-weight: 100 800; font-display: swap; }
 
 :root {
-  --cp-paper: #f3f1ec; --cp-card: #fbfaf7; --cp-surface: #e8e4dc; --cp-ink: #12100e; --cp-muted: #5c564f; --cp-hair: #d6d0c6;
+  --cp-paper: #f3f1ec; --cp-card: #fbfaf7; --cp-surface: #e8e4dc; --cp-ink: #12100e; --cp-muted: #3f3a34; --cp-hair: #aaa397;
   --cp-go: #3ad07a; --cp-go-ink: #0b1a10; --cp-money: #0a6b3a; --cp-money-soft: #d5f0de;
   --cp-danger: #b4232c; --cp-danger-soft: #f9dfdb; --cp-warn: #995200; --cp-warn-soft: #f8e9c4;
 }
 html[data-theme="dark"] {
-  --cp-paper: #0f0e0c; --cp-card: #191714; --cp-surface: #25221d; --cp-ink: #f1eee7; --cp-muted: #a69e94; --cp-hair: #332f29;
+  --cp-paper: #0f0e0c; --cp-card: #191714; --cp-surface: #25221d; --cp-ink: #f1eee7; --cp-muted: #cfc8be; --cp-hair: #57514a;
   --cp-go: #45e08a; --cp-go-ink: #06140b; --cp-money: #5ee59a; --cp-money-soft: #0d2a1a;
   --cp-danger: #ff7a80; --cp-danger-soft: #2e1214; --cp-warn: #f5b941; --cp-warn-soft: #2c2108;
 }
@@ -30,6 +30,7 @@ html, html[data-theme="dark"] {
   --ifm-link-hover-color: var(--cp-ink);
   --ifm-link-decoration: underline;
   --ifm-menu-color: var(--cp-muted);
+  --ifm-font-size-base: 106.25%;
   --ifm-menu-color-active: var(--cp-ink);
   --ifm-menu-color-background-active: var(--cp-surface);
   --ifm-menu-color-background-hover: var(--cp-surface);
@@ -52,9 +53,9 @@ html, html[data-theme="dark"] {
   --ifm-alert-border-left-width: 1.5px;
   --ifm-font-family-base: "Archivo", system-ui, sans-serif;
   --ifm-font-family-monospace: "JetBrains Mono", ui-monospace, monospace;
-  --ifm-code-font-size: 0.8125rem;
+  --ifm-code-font-size: 0.875rem;
   --ifm-heading-font-weight: 800;
-  --ifm-line-height-base: 1.6;
+  --ifm-line-height-base: 1.65;
   --ifm-breadcrumb-color-active: var(--cp-ink);
   --ifm-breadcrumb-item-background-active: var(--cp-surface);
   --ifm-pagination-nav-border-radius: 8px;
