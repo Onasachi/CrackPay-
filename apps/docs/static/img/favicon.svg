@@ -1,1 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#0c0d10"/><text x="16" y="22" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-weight="700" font-size="17" fill="#f2b544">cp</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <rect width="64" height="64" rx="14" fill="#12100e"/>
+  <g transform="translate(14.7 14.3) scale(1.03)" fill="#f1eee7">
+    <path d="M7 0H18L12 15L19 17.5L13 32H7A7 7 0 0 1 0 25V7A7 7 0 0 1 7 0Z"/>
+    <path d="M21.5 0H25A7 7 0 0 1 32 7V25A7 7 0 0 1 25 32H16.5L22.5 17.5L15.5 15Z" transform="translate(0.9 1.4)"/>
+  </g>
+</svg>

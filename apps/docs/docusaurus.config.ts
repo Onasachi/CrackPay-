@@ -31,9 +31,10 @@ const config: Config = {
   ],
 
   themeConfig: {
-    colorMode: { defaultMode: "dark", disableSwitch: true, respectPrefersColorScheme: false },
+    colorMode: { defaultMode: "light", disableSwitch: false, respectPrefersColorScheme: true },
     navbar: {
-      title: "crackpay",
+      title: "CrackPay",
+      logo: { alt: "", src: "img/mark-ink.svg", srcDark: "img/mark-paper.svg", width: 27, height: 28 },
       items: [
         { href: "https://crackpay.xyz/", label: "Home", position: "right", target: "_self" },
         { href: "https://github.com/Onasachi/CrackPay-", label: "GitHub", position: "right" },
@@ -42,7 +43,7 @@ const config: Config = {
     footer: {
       copyright: "CrackPay by Cracked Studios. Built for the BNB Privacy Hackathon, AnomaPay track.",
     },
-    prism: { theme: themes.vsDark, additionalLanguages: ["bash", "json", "http"] },
+    prism: { theme: themes.github, darkTheme: themes.vsDark, additionalLanguages: ["bash", "json", "http"] },
   } satisfies Preset.ThemeConfig,
 };
 
