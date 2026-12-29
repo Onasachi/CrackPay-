@@ -17,6 +17,8 @@
     "mcp": "pnpm --silent --filter @crackpay/mcp start",
     "demo:sweep": "pnpm --silent --filter @crackpay/demo-api sweep",
     "web": "pnpm --filter @crackpay/web start",
+    "docs:dev": "pnpm --filter @crackpay/docs start",
+    "docs:build": "pnpm --filter @crackpay/docs build",
     "spike:encrypt-seed": "pnpm --filter @crackpay/spike encrypt-seed"
   }
 }

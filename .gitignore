@@ -8,3 +8,7 @@ dist/
 *.sqlite
 # deployment settings with secrets
 deploy/*.env
+
+# Docusaurus output
+apps/docs/build/
+apps/docs/.docusaurus/

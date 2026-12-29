@@ -41,7 +41,7 @@ One domain serves both: the paid API and the seller's page go to `api`, everythi
 With MuxLedger's proxy, as `deploy/sites/crackpay.caddy` there:
 
 ```
-crackpay.example.com {
+crackpay.xyz {
 	header Strict-Transport-Security "max-age=31536000"
 	header -Server
 	@api path /v1/* /seller /seller/*
@@ -52,7 +52,18 @@ crackpay.example.com {
 		reverse_proxy crackpay-web:8400
 	}
 }
+
+www.crackpay.xyz {
+	redir https://crackpay.xyz{uri} permanent
+}
+
+docs.crackpay.xyz {
+	redir https://crackpay.xyz/docs{uri} permanent
+}
 ```
+
+Each name needs a DNS `A` record pointing at the server before the proxy starts, or Caddy cannot
+get its certificates. The docs are served by `web` under `/docs/`; they are built into the image.
 
 then `mux up -d --no-build --force-recreate proxy`.
 

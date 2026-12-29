@@ -6,7 +6,7 @@ a pack of calls with one shielded payment and then spends it instantly.
 
 Status: live on BNB Smart Chain mainnet. A seller can paywall an API and an
 agent can pay it through MCP. A public copy runs at
-https://crackpay.5-222-2-40.sslip.io with a cold treasury: it has taken a real
+https://crackpay.xyz with a cold treasury: it has taken a real
 payment from an agent and swept it, by itself, to a wallet whose key is not on
 the server. Not yet run: payout from a hot treasury to an ordinary wallet, and
 the Express adapter.
@@ -31,7 +31,8 @@ the Express adapter.
 | `packages/client` | `fetch` for paid APIs: handles the 402, checks spending caps, pays, retries |
 | `packages/mcp` | MCP server over the client: `wallet_status`, `quote`, `pay_and_call`, `spending_report` |
 | `apps/demo-api` | A sample market-data API behind the paywall, with the seller's revenue view at `/seller` |
-| `apps/web` | The website: landing page and docs. Static, holds no keys |
+| `apps/web` | The website: the landing page, and the built docs under `/docs/`. Static, holds no keys |
+| `apps/docs` | The documentation, a Docusaurus site built to static files |
 | `packages/spike` | Scripts that prove the headless flow against the live services |
 
 ## Selling an API
@@ -221,12 +222,14 @@ process, so there it protects disks, volumes and backups, not a live break-in.
 
 ```bash
 pnpm demo:api     # sample API on :8402; prints the token for its /seller page
-pnpm web          # site on :8400
+pnpm docs:build   # builds the docs (Docusaurus) to static files, once
+pnpm web          # site on :8400, docs under /docs/
+pnpm docs:dev     # or: the docs alone with live reload on :8401
 ```
 
-A live copy runs at https://crackpay.5-222-2-40.sslip.io: the site, and the paywalled sample API
+A live copy runs at https://crackpay.xyz: the site, and the paywalled sample API
 at `/v1/price/<symbol>`. Any agent can pay it from its own wallet by allowing the
-seller `crackpay.5-222-2-40.sslip.io`. There is no hosted wallet: the website is
+seller `crackpay.xyz`. There is no hosted wallet: the website is
 static and holds no keys, the agent's keys stay with its operator, and the seller's
 stay on the seller's server.
 

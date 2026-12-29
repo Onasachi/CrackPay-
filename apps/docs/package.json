@@ -1,0 +1,25 @@
+{
+  "name": "@crackpay/docs",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "start": "docusaurus start --port 8401",
+    "build": "docusaurus build",
+    "serve": "docusaurus serve --port 8401",
+    "clear": "docusaurus clear"
+  },
+  "dependencies": {
+    "@docusaurus/core": "^3.10.2",
+    "@docusaurus/preset-classic": "^3.10.2",
+    "prism-react-renderer": "^2.4.1",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@docusaurus/types": "^3.10.2",
+    "typescript": "^5.9.0"
+  },
+  "engines": {
+    "node": ">=20.0"
+  }
+}
