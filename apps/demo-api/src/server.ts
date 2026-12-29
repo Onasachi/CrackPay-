@@ -21,6 +21,10 @@ const verifier = createVerifier({
   masterSeed: loadOrCreateSeed("seller").seed,
   // Set to keep swept revenue in a wallet whose seed is not on this server.
   treasuryPayAddress: process.env.TREASURY_PAY_ADDRESS || undefined,
+  registration: {
+    onError: (error, sessionId) =>
+      console.warn(`session ${sessionId.slice(0, 8)}: its key is not registered yet (${error instanceof Error ? error.message : error}); it will be when the session is claimed`),
+  },
 });
 const store = new SqliteSessionStore(join(dataDir, "demo-api.sqlite"));
 const paywall = createPaywall({
@@ -147,6 +151,10 @@ if (autoSweep) {
 }
 
 serve({ fetch: app.fetch, port }, () => {
+  // Fetch the network's configuration now, so the first visitor does not wait for it.
+  verifier.asset().catch(error =>
+    console.warn(`warm-up failed, will retry on the first request: ${error instanceof Error ? error.message : error}`)
+  );
   console.log(`demo API on http://localhost:${port}  (try GET /v1/price/BNB)`);
   console.log(
     `treasury: ${process.env.TREASURY_PAY_ADDRESS ? "cold" : "hot (on this machine)"}, automatic sweep ${autoSweep ? "on" : "off"}`

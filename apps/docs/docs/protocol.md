@@ -48,6 +48,8 @@ WWW-Authenticate: CrackPay
 
 A `503` with `payment_backend_unavailable` means the seller could not reach the payment network. Nothing is owed; retry shortly.
 
+A `503` with `too_many_open_offers` means the seller is opening offers as fast as the network lets it register them. Nothing is owed; the `Retry-After` header says when to ask again.
+
 ## What the token is
 
 The token only names the session; the call count lives with the seller. A stolen token can spend the calls left on one pack and nothing more. A token lasts one hour; after that the buyer presents the session ID again and gets a new one.

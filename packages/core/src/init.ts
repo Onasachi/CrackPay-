@@ -6,13 +6,18 @@ let ready: Promise<void> | undefined;
 
 /**
  * Loads the SDK's WebAssembly module. Call once before any keyring or resource
- * work; repeat calls share the first one.
+ * work; repeat calls share the first one, and a failed load is tried again on the next call.
  *
  * arm-bindings 2.0.0 loads its binary with `fetch(new URL(..., import.meta.url))`,
  * which Node's fetch rejects for file: URLs. While the SDK initialises, fetch is
  * wrapped to serve file: URLs from disk; every other request passes through.
  */
-export const initAnoma = (): Promise<void> => (ready ??= init());
+export const initAnoma = (): Promise<void> =>
+  (ready ??= init().catch(error => {
+    // A failed load must not be remembered, or one bad start would fail every later call.
+    ready = undefined;
+    throw error;
+  }));
 
 const init = async () => {
   const originalFetch = globalThis.fetch;

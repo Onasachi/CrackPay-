@@ -290,6 +290,18 @@ export const createPaywall = (options: PaywallOptions) => {
     try {
       return await decide(request);
     } catch (error) {
+      // The verifier refuses to open more sessions than it can register in time. Named, not
+      // imported: any verifier may signal it this way.
+      if (error instanceof Error && error.name === "RegistrationBusyError") {
+        return {
+          ok: false,
+          response: json(
+            503,
+            { error: "too_many_open_offers", message: "Try again shortly." },
+            { "Retry-After": "5" }
+          ),
+        };
+      }
       options.onError?.(error);
       return {
         ok: false,
