@@ -10,6 +10,27 @@ import { createWallet, PasskeyError, passkeysAvailable, unlockWallet } from "./p
 
 const NETWORK = "bsc";
 const SYMBOL = "USDT";
+/** Roughly what the network charges for one transfer, for telling the user how much to add. */
+const FEE_ESTIMATE = "0.015";
+/**
+ * Remembers only that a wallet was made in this browser, so the page can offer to open it and not
+ * to make another. It is not a key and says nothing about the wallet.
+ */
+const HAS_WALLET = "crackpay:has-wallet";
+const hasWallet = () => {
+  try {
+    return localStorage.getItem(HAS_WALLET) === "1";
+  } catch {
+    return false;
+  }
+};
+const rememberWallet = () => {
+  try {
+    localStorage.setItem(HAS_WALLET, "1");
+  } catch {
+    // Private browsing: the page simply offers both choices next time.
+  }
+};
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const show = (id: string, visible = true) => ($(id).hidden = !visible);
@@ -44,6 +65,11 @@ let wallet: Wallet | undefined;
 let balance = 0n;
 let decimals = 18;
 let busy = false;
+/** A payment has just gone out and the balance on screen is not final yet. */
+let settling = false;
+let paid = false;
+/** The wallet is short of funds: its balance is checked every few seconds until money arrives. */
+let watching = false;
 
 const status = (message: string, kind: "" | "error" | "ok" = "") => {
   const el = $("status");
@@ -70,14 +96,31 @@ const render = () => {
   const open = wallet !== undefined;
   show("locked", !open);
   show("open", open);
-  for (const id of ["unlock", "create", "pay", "refresh", "send"]) ($(id) as HTMLButtonElement).disabled = busy;
-  if (!open) return;
-  setText("balance", formatUnits(balance, decimals));
+  for (const id of ["primary", "secondary", "pay", "send"]) ($(id) as HTMLButtonElement).disabled = busy;
+  if (!open) {
+    // One clear action: open the wallet if this browser has made one, create one if it has not.
+    const known = hasWallet();
+    setText("locked-text", known
+      ? "Opens with your fingerprint, face or PIN. The key never leaves your device."
+      : "Make a wallet that opens with your fingerprint, face or PIN. The key never leaves your device.");
+    setText("primary", known ? "Open my wallet" : "Create a wallet");
+    setText("secondary", known ? "Create a new wallet instead" : "I already have a wallet");
+    return;
+  }
+  setText("balance", settling ? "…" : formatUnits(balance, decimals));
+  setText("balance-unit", settling ? "Updating your balance after the payment" : SYMBOL);
   const price = offer ? parseUnits(offer.amount, decimals) : 0n;
   const payable = offer !== null && !expired() && balance > price;
   show("pay", offer !== null);
   ($("pay") as HTMLButtonElement).disabled = busy || !payable;
-  show("fund", offer !== null ? balance <= price : balance === 0n);
+  const short = !settling && !paid && (offer !== null ? balance <= price : balance === 0n);
+  show("fund", short);
+  if (short) {
+    const need = offer ? price + parseUnits(FEE_ESTIMATE, decimals) - balance : 0n;
+    setText("fund-need", offer ? `Add ${Number(formatUnits(need, decimals)).toFixed(3)} ${SYMBOL} to pay.` : "This wallet is empty.");
+    $<HTMLDetailsElement>("address-box").open = true;
+  }
+  watching = short;
 };
 
 const run = async (task: () => Promise<void>) => {
@@ -106,6 +149,7 @@ const openWallet = async (keyring: UserKeyring) => {
   wallet = anomaWallet(keyring);
   setText("address", await wallet.payAddress());
   await loadBalance();
+  rememberWallet();
   status("");
 };
 
@@ -120,9 +164,21 @@ const transfer = async (payTo: string, amount: string, done: string) => {
     return false;
   }
   status(`Proving and sending. This takes about ${prepared.etaSeconds ? Math.ceil(prepared.etaSeconds) : 20} seconds; keep this page open.`);
+  const expected = balance - parseUnits(amount, decimals) - prepared.fee;
   await prepared.send();
-  await loadBalance().catch(() => undefined);
   status(done, "ok");
+  // The change comes back as a new note, which the indexer takes a few seconds to show. Until
+  // then the wallet reads as empty, so the figure is marked as settling and not shown as zero.
+  settling = true;
+  void (async () => {
+    for (let attempt = 0; attempt < 12 && settling; attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 4000));
+      await loadBalance().catch(() => undefined);
+      if (balance === expected) break;
+    }
+    settling = false;
+    render();
+  })();
   return true;
 };
 
@@ -153,7 +209,7 @@ const start = () => {
     setText("manual-address", offer.payTo);
     setText("pay", `Pay ${offer.amount} ${SYMBOL}`);
     const tick = () => {
-      if (offer?.expires == null) return;
+      if (paid || offer?.expires == null) return;
       const left = Math.max(0, Math.floor((offer.expires - Date.now()) / 1000));
       setText("offer-expiry", left > 0 ? `Offer open for ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : "This offer has closed. Ask for a new quote before paying.");
       if (left === 0) render();
@@ -166,18 +222,21 @@ const start = () => {
     show("locked", false);
     show("unsupported");
   }
-  $("unlock").addEventListener("click", () => run(async () => openWallet(await unlockWallet())));
-  $("create").addEventListener("click", () => run(async () => openWallet(await createWallet())));
-  $("refresh").addEventListener("click", () => run(async () => {
-    status("Checking your balance…");
-    await loadBalance();
-    status("");
-  }));
+  const open = () => run(async () => openWallet(await unlockWallet()));
+  const create = () => run(async () => openWallet(await createWallet()));
+  $("primary").addEventListener("click", () => (hasWallet() ? open() : create()));
+  $("secondary").addEventListener("click", () => (hasWallet() ? create() : open()));
+  // While the wallet is short, look for incoming funds so the user never has to refresh.
+  setInterval(() => {
+    if (!watching || busy || !wallet || document.hidden) return;
+    void loadBalance().then(render, () => undefined);
+  }, 8000);
   $("pay").addEventListener("click", () => run(async () => {
     if (expired()) throw new PasskeyError("This offer has closed. Ask for a new quote before paying.");
     if (await transfer(offer!.payTo, offer!.amount, "Paid. Go back to your chat and say you have paid.")) {
-      show("pay", false);
+      paid = true;
       offer = null;
+      setText("offer-expiry", "Paid");
     }
   }));
   $<HTMLFormElement>("send-form").addEventListener("submit", event => {

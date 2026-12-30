@@ -146,3 +146,9 @@ footer.site a { color: var(--muted); }
 .pay .note { margin: 0; }
 .pay .note[data-kind="error"] { border-color: var(--danger); background: var(--danger-soft); }
 .pay .note[data-kind="ok"] { border-color: var(--money); background: var(--money-soft); }
+.pay details.card { display: block; }
+.pay details.card > * + * { margin-top: 14px; }
+.pay details.card > summary { margin: 0; }
+.pay details > * + * { margin-top: 12px; }
+.pay button.link { justify-self: start; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 0.875rem; text-decoration: underline; cursor: pointer; }
+.pay button.link:disabled { opacity: 0.45; cursor: not-allowed; }

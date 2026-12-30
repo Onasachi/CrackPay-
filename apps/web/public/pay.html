@@ -25,35 +25,31 @@
   </section>
 
   <section id="no-offer" hidden>
-    <h1>Your CrackPay wallet</h1>
-    <p class="lede">A wallet opened by a passkey on this device. Ask your assistant for a quote to get a payment link.</p>
+    <h1>Your wallet</h1>
+    <p class="lede">Ask your assistant for a quote to get a payment link.</p>
   </section>
 
   <p id="status" class="note" role="status" hidden></p>
 
   <section class="card">
-    <span class="label">Pay with a passkey wallet</span>
     <div id="unsupported" hidden><p>This browser cannot use passkeys. Pay from another wallet below.</p></div>
     <div id="locked">
-      <p>The wallet's key is made on your device from a passkey, after your fingerprint, face or PIN. It never reaches CrackPay or any other server.</p>
-      <div class="actions">
-        <button class="btn" id="unlock" type="button">Open my wallet</button>
-        <button class="btn" id="create" type="button">Create a wallet</button>
-      </div>
+      <span class="label">Pay with your passkey</span>
+      <p id="locked-text"></p>
+      <div class="actions"><button class="btn" id="primary" type="button"></button></div>
+      <button class="link" id="secondary" type="button"></button>
     </div>
     <div id="open" hidden>
+      <span class="label">Your wallet</span>
       <div class="figure" id="balance">0</div>
-      <div class="unit">USDT, shielded, on BNB Smart Chain</div>
-      <div class="actions">
-        <button class="btn primary" id="pay" type="button" hidden>Pay</button>
-        <button class="btn" id="refresh" type="button">Check balance</button>
-      </div>
-      <div id="fund" hidden>
-        <p><strong>Add funds first.</strong> From an AnomaPay wallet, send shielded USDT on BNB Smart Chain to this wallet's Pay Address. Cover the pack plus a network fee of about 0.015 USDT, then check the balance.</p>
-      </div>
-      <span class="label">This wallet's Pay Address</span>
-      <code class="addr" id="address"></code>
-      <div class="actions"><button class="btn md" type="button" data-copy="address">Copy address</button></div>
+      <div class="unit" id="balance-unit">USDT</div>
+      <div class="actions"><button class="btn primary" id="pay" type="button" hidden>Pay</button></div>
+      <p id="fund" hidden><strong id="fund-need"></strong> Send shielded USDT on BNB Smart Chain to the address below from AnomaPay. This page updates by itself.</p>
+      <details id="address-box">
+        <summary>Wallet address</summary>
+        <code class="addr" id="address"></code>
+        <div class="actions"><button class="btn md" type="button" data-copy="address">Copy address</button></div>
+      </details>
       <details>
         <summary>Send from this wallet</summary>
         <form id="send-form">
@@ -64,13 +60,13 @@
           <div class="actions"><button class="btn primary md" id="send" type="submit">Send</button></div>
         </form>
       </details>
-      <p class="fine">This wallet exists only while the passkey does. Deleting the passkey loses whatever the wallet holds, so keep small amounts here.</p>
+      <p class="fine">Deleting the passkey loses what this wallet holds. Keep small amounts here.</p>
     </div>
   </section>
 
-  <section id="manual" class="card" hidden>
-    <span class="label">Or pay from another AnomaPay wallet</span>
-    <p>Send exactly this amount of shielded USDT on BNB Smart Chain to this address.</p>
+  <details id="manual" class="card" hidden>
+    <summary>Pay from another AnomaPay wallet</summary>
+    <p>Send exactly this amount of shielded USDT on BNB Smart Chain.</p>
     <span class="label">Amount</span>
     <code class="addr" id="manual-amount"></code>
     <div class="actions"><button class="btn md" type="button" data-copy="manual-amount">Copy amount</button></div>
@@ -80,7 +76,7 @@
       <button class="btn md" type="button" data-copy="manual-address">Copy address</button>
       <a class="btn md" href="https://anomapay.app" target="_blank" rel="noopener noreferrer">Open AnomaPay</a>
     </div>
-  </section>
+  </details>
 </main>
 <script type="module" src="/wallet/wallet.js"></script>
 </body>
