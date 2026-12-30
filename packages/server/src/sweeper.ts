@@ -1,8 +1,8 @@
-import type { Verifier } from "@crackpay/verifier";
-import type { SessionStore } from "./store.ts";
+import type { SweepShare, Verifier } from "@crackpay/verifier";
+import type { Session, SessionStore } from "./store.ts";
 
 export type SweepEvent =
-  | { type: "swept"; sessionId: string; net: bigint; fee: bigint; transactionHash: string | null }
+  | { type: "swept"; sessionId: string; net: bigint; fee: bigint; shared?: bigint; transactionHash: string | null }
   | { type: "skipped"; sessionId: string; balance: bigint; fee: bigint }
   | { type: "error"; sessionId: string; error: unknown };
 
@@ -16,6 +16,14 @@ export type SweeperOptions = {
    * share of it. Default 10. Such a payment stays guarded by the server's seed.
    */
   maxFeePercent?: number;
+  /**
+   * For a seller that takes some payments on someone else's behalf: the part of a session's
+   * payment that is theirs and where it goes. It is sent whole, in the same transfer; the
+   * network fee comes out of what the treasury keeps.
+   */
+  shareOf?: (session: Session) => SweepShare | undefined | Promise<SweepShare | undefined>;
+  /** Sweep only these sessions. Default: all. */
+  only?: (session: Session) => boolean;
   onEvent?: (event: SweepEvent) => void;
   now?: () => number;
 };
@@ -41,27 +49,31 @@ export const createSweeper = (options: SweeperOptions) => {
   let running: Promise<void> | undefined;
   let timer: ReturnType<typeof setInterval> | undefined;
 
-  const sweepOne = async (sessionId: string) => {
-    const quote = await verifier.sweep(sessionId, { send: false });
+  const sweepOne = async (session: Session) => {
+    const sessionId = session.id;
+    const share = await options.shareOf?.(session);
+    const quote = await verifier.sweep(sessionId, { send: false, share });
     if (quote.status === "empty") {
       // Already moved, by an earlier run or by hand.
       await store.markSwept(sessionId, now(), null);
       return;
     }
+    // With a share, what matters is that the treasury's part covers the fee, which a quote means.
     const worthIt =
-      quote.status === "quoted" && quote.fee * 10_000n <= quote.balance * maxFee;
+      quote.status === "quoted" && (share !== undefined || quote.fee * 10_000n <= quote.balance * maxFee);
     if (!worthIt) {
       uneconomic.add(sessionId);
       onEvent?.({ type: "skipped", sessionId, balance: quote.balance, fee: quote.fee });
       return;
     }
-    const result = await verifier.sweep(sessionId, { send: true });
+    const result = await verifier.sweep(sessionId, { send: true, share });
     await store.markSwept(sessionId, now(), result.transactionHash ?? null);
     onEvent?.({
       type: "swept",
       sessionId,
       net: result.net,
       fee: result.fee,
+      ...(share ? { shared: share.amount } : {}),
       transactionHash: result.transactionHash ?? null,
     });
   };
@@ -71,13 +83,13 @@ export const createSweeper = (options: SweeperOptions) => {
     running ??= (async () => {
       try {
         const due = (await store.list()).filter(
-          s => s.status === "paid" && !s.sweptAt && !uneconomic.has(s.id)
+          s => s.status === "paid" && !s.sweptAt && !uneconomic.has(s.id) && (options.only?.(s) ?? true)
         );
         for (const session of due) {
           // One at a time, and a failure only delays that session to the next pass.
           // A transfer whose outcome was lost cannot be paid twice: a second
           // attempt spends the same notes, and the network refuses it.
-          await sweepOne(session.id).catch(error =>
+          await sweepOne(session).catch(error =>
             onEvent?.({ type: "error", sessionId: session.id, error })
           );
         }

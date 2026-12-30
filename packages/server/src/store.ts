@@ -41,10 +41,10 @@ export interface SessionStore {
   get(id: string): Promise<Session | undefined>;
   /** Credits a pending session. False if it was not pending: a session credits once. */
   credit(id: string, credit: Credit): Promise<boolean>;
-  /** Takes one call from a paid session. Returns calls left, or undefined if none. */
-  consume(id: string): Promise<number | undefined>;
-  /** Gives back a call taken by `consume`, e.g. when the handler failed. */
-  refund(id: string): Promise<void>;
+  /** Takes calls (one unless told) from a paid session. Returns calls left, or undefined if it has too few. */
+  consume(id: string, calls?: number): Promise<number | undefined>;
+  /** Gives back what `consume` took, e.g. when the handler failed. */
+  refund(id: string, calls?: number): Promise<void>;
   expire(id: string): Promise<void>;
   /** Pending sessions whose offers have not expired at `now`. */
   countOpen(now: number): Promise<number>;
@@ -79,17 +79,17 @@ export class MemorySessionStore implements SessionStore {
     });
     return true;
   }
-  async consume(id: string) {
+  async consume(id: string, calls = 1) {
     const session = this.sessions.get(id);
-    if (!session || session.status !== "paid" || session.callsRemaining <= 0) {
+    if (!session || session.status !== "paid" || session.callsRemaining < calls) {
       return undefined;
     }
-    return --session.callsRemaining;
+    return (session.callsRemaining -= calls);
   }
-  async refund(id: string) {
+  async refund(id: string, calls = 1) {
     const session = this.sessions.get(id);
-    if (session && session.callsRemaining < session.callsTotal) {
-      session.callsRemaining++;
+    if (session?.status === "paid") {
+      session.callsRemaining = Math.min(session.callsTotal, session.callsRemaining + calls);
     }
   }
   async expire(id: string) {
@@ -221,24 +221,24 @@ export class SqliteSessionStore implements SessionStore {
     return changes === 1;
   }
 
-  async consume(id: string) {
+  async consume(id: string, calls = 1) {
     const row = this.db
       .prepare(
-        `UPDATE sessions SET calls_remaining = calls_remaining - 1
-         WHERE id = ? AND status = 'paid' AND calls_remaining > 0
+        `UPDATE sessions SET calls_remaining = calls_remaining - ?
+         WHERE id = ? AND status = 'paid' AND calls_remaining >= ?
          RETURNING calls_remaining`
       )
-      .get(id) as { calls_remaining: number } | undefined;
+      .get(calls, id, calls) as { calls_remaining: number } | undefined;
     return row?.calls_remaining;
   }
 
-  async refund(id: string) {
+  async refund(id: string, calls = 1) {
     this.db
       .prepare(
-        `UPDATE sessions SET calls_remaining = calls_remaining + 1
-         WHERE id = ? AND status = 'paid' AND calls_remaining < calls_total`
+        `UPDATE sessions SET calls_remaining = MIN(calls_total, calls_remaining + ?)
+         WHERE id = ? AND status = 'paid'`
       )
-      .run(id);
+      .run(calls, id);
   }
 
   async markSwept(id: string, at: number, transactionHash: string | null) {

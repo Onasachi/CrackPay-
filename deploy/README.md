@@ -72,9 +72,32 @@ then `mux up -d --no-build --force-recreate proxy`.
 The website also serves the hosted connector at `/mcp` and the pay page at `/pay.html`; the proxy
 needs no extra rule, since everything that is not the API already goes to `crackpay-web`. The
 connector reaches the API by its name on the proxy network (`CONNECTOR_UPSTREAMS`, set in the
-compose file), so the website still needs no route to the internet. It holds no keys and no
-settings that are secret. For a domain of your own, set `SITE_URL`, `CONNECTOR_SELLERS` and
-`CONNECTOR_UPSTREAMS` in the shell or an `.env` beside the compose file.
+compose file). It holds no keys and no settings that are secret. For a domain of your own, set
+`SITE_URL`, `CONNECTOR_SELLERS` and `CONNECTOR_UPSTREAMS` in the shell or an `.env` beside the
+compose file.
+
+`CONNECTOR_SELLERS` is `crackpay.xyz,*` here: the `*` lets the connector quote and call any
+CrackPay seller on the public internet, so the website has a route out as well as the API. On
+that route it calls only public domain names over https on port 443, checks the address again as
+it connects, follows no redirect, passes on nothing from a site that does not answer as a
+CrackPay seller, and makes at most 30 calls a minute to one host. To serve your own sellers only,
+set `CONNECTOR_SELLERS` to their hosts and take `default:` off the `web` service's networks.
+
+## The gateway and listings
+
+The API also sells APIs that are not its own, in two ways. Both are served under `/v1`, so the
+proxy needs no new rule; the list of what is on sale is at `/v1/gw` and on the page `/apis.html`.
+
+- **Listings**, on unless `LISTINGS=0`: an API's owner lists it at `/apis.html`, proves the domain,
+  and is paid their price for every pack; buyers pay that plus `LISTING_FEE` (default 0.1 USDT).
+  The owner's part is forwarded by the sweep, which therefore runs for these sessions whatever
+  `AUTO_SWEEP` says. Between a sale and its forwarding the owner's money is under this server's
+  seed. Listings are kept in `listings.sqlite` in the seller's volume: back it up with the rest.
+- **Reselling**, off until `GATEWAY_APIS` names an API: you list an outside API on an account of
+  your own and sell it on your own packs. See `deploy/crackpay.env.example`.
+
+To reach owners' APIs the API server calls addresses that strangers give it. It calls only public
+domain names over https on port 443, checks the address as it connects, and follows no redirect.
 
 A passkey made on the pay page works only on the domain it was made on: moving the site to
 another domain leaves users' passkey wallets behind on the old one.

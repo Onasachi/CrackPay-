@@ -48,7 +48,9 @@ services:
       start_period: 40s
 
   # The pages and the hosted connector at /mcp: no wallet, no keys, no secrets. The connector calls
-  # the API by its name on the proxy network; this service has no way out to the internet.
+  # the API by its name on the proxy network. With CONNECTOR_SELLERS=* it also calls any other
+  # CrackPay seller on the public internet, which is why it is on the default network too; it
+  # refuses private addresses. Set CONNECTOR_SELLERS to a list of hosts to close it again.
   web:
     <<: *service
     env_file: []
@@ -56,9 +58,10 @@ services:
     environment:
       PORT: "8400"
       SITE_URL: ${SITE_URL:-https://crackpay.xyz}
-      CONNECTOR_SELLERS: ${CONNECTOR_SELLERS:-crackpay.xyz}
+      CONNECTOR_SELLERS: ${CONNECTOR_SELLERS:-crackpay.xyz,*}
       CONNECTOR_UPSTREAMS: ${CONNECTOR_UPSTREAMS:-crackpay.xyz=http://crackpay-api:8402}
     networks:
+      default:
       proxy:
         aliases: [crackpay-web]
     healthcheck:

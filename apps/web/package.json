@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@anomaorg/anoma-app-sdk": "2.0.1",
+    "@crackpay/core": "workspace:*",
     "@hono/node-server": "^1.13.0",
     "@modelcontextprotocol/sdk": "^1.20.0",
     "esbuild": "^0.28.0",

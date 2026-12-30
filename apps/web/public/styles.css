@@ -151,4 +151,8 @@ footer.site a { color: var(--muted); }
 .pay details.card > summary { margin: 0; }
 .pay details > * + * { margin-top: 12px; }
 .pay button.link { justify-self: start; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 0.875rem; text-decoration: underline; cursor: pointer; }
+.pay h1 { font-size: clamp(2.25rem, 5vw, 3.25rem); margin-bottom: 16px; }
+.pay .lede { margin: 0; max-width: none; }
+.pay #catalog { display: grid; gap: 20px; }
+.pay .card h3 { font-size: 1.375rem; overflow-wrap: anywhere; }
 .pay button.link:disabled { opacity: 0.45; cursor: not-allowed; }

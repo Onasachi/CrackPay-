@@ -18,6 +18,7 @@ the Express adapter.
 | Payments, sweeps, fees | Real USDT on BNB Smart Chain mainnet. AnomaPay has no testnet |
 | The 402 offers, sessions, call metering, spending caps | Real, running on the live server |
 | Prices returned by the demo API (`/v1/price/<symbol>`) | **Sample data.** Deterministic placeholders, marked `"sample": true` in every response |
+| Answers from the gateway (`/v1/gw/<name>/…`) | Real: fetched from the outside API at the time of the call. None is listed on the live server until its operator adds one |
 | The chain in `pnpm test` | **A fake.** Unit tests do not touch the network |
 | Proving and indexing | Hosted by Anoma, not by CrackPay |
 
@@ -47,6 +48,16 @@ const paywall = createPaywall({
 });
 app.use("/v1/*", paywall.hono()); // or paywall.express()
 ```
+
+### Listing an API without adding CrackPay to it
+
+The demo seller is also a **gateway** where an API's own owner can put it on sale with no code: `POST /v1/listings` (or the form at `/apis.html`) with the API's address, a price and the Pay Address of their own wallet, then a line of text served from `/.well-known/crackpay.txt` on the API's domain to prove it is theirs. Buyers pay the owner's price plus the gateway's fee (`LISTING_FEE`, default 0.1 USDT a pack) at `/v1/apis/<name>/…`, and each payment is forwarded in one transfer: the owner's price, whole, to the owner; the rest, less the network fee, to the treasury. **For about a minute between the two the gateway holds the owner's money**: that is the one place in CrackPay where a receiver is not in custody of their own funds from the start. The owner's API key is stored encrypted; the listing is managed with a token of which only a hash is kept. See `apps/demo-api/src/listings.ts` and the docs page "List your API". `LISTINGS=0` turns it off.
+
+The forwarding transfer, with two receivers, has not yet been run on mainnet: see "Not yet run" in the docs.
+
+### Reselling an API that has not added CrackPay
+
+An API with no CrackPay on it cannot be paid with it. The demo seller has a **gateway** for that: the operator lists outside APIs (`GATEWAY_APIS=name=baseUrl,…`, with a key in `GATEWAY_<NAME>_HEADER` if one is needed), buyers pay the seller privately, and the seller calls the outside API from its own account at `/v1/gw/<name>/…`. The outside API sees the seller, never the buyer. Only listed APIs are served, by GET; a call that fails on the operator's side is not charged; `GATEWAY_<NAME>_CALLS` makes a request use more of a pack. The operator is the outside API's customer and its terms decide whether it may be resold. See `apps/demo-api/src/gateway.ts` and the docs page "Resell an outside API".
 
 ## Buying from an agent
 
@@ -111,7 +122,7 @@ The pay page (`/pay.html`) offers a **passkey wallet**: the key is derived in th
 |---|---|---|
 | Who pays | The agent, inside the operator's limits | The user, by hand, each pack |
 | Where the key is | A seed file on the operator's machine | A passkey on the user's device |
-| Sellers | Any the operator allows | Only those the connector's operator lists |
+| Sellers | Any the operator allows | Any API that has added CrackPay (an operator can limit a connector to a list) |
 | Who sees which URLs are called | Nobody but the seller | The connector's operator too |
 
 ## Protocol
@@ -242,7 +253,7 @@ pnpm docs:dev     # or: the docs alone with live reload on :8401
 
 A live copy runs at https://crackpay.xyz: the site, and the paywalled sample API
 at `/v1/price/<symbol>`. Any agent can pay it from its own wallet by allowing the
-seller `crackpay.xyz`. There is no hosted wallet: the website is
+seller `crackpay.xyz`. There is no hosted wallet (the gateway's one-minute hold of a listed API's payments aside): the website is
 static and holds no keys, the agent's keys stay with its operator, and the seller's
 stay on the seller's server.
 

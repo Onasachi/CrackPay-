@@ -42,6 +42,17 @@ export type PaywallOptions = {
   checkIntervalMs?: number;
   /** Unpaid offers allowed open at once, to bound what a flood of requests costs. */
   maxOpenOffers?: number;
+  /**
+   * How many of a pack's calls a request uses. Default 1. Lets one pack cover endpoints that
+   * cost the seller different amounts. A pack with fewer calls left than a request needs is
+   * answered as used up; the buyer's token still works on cheaper endpoints.
+   */
+  cost?: (request: Request) => number;
+  /**
+   * Whether a session in the store is this paywall's to honour. For several paywalls that share
+   * one store: without it a pack bought from one could be spent at another. Default: all are.
+   */
+  owns?: (session: Session) => boolean;
   /** Called with failures reaching the payment network, for logging. */
   onError?: (error: unknown) => void;
   now?: () => number;
@@ -193,9 +204,10 @@ export const createPaywall = (options: PaywallOptions) => {
   const serve = async (
     sessionId: string,
     resource: string,
-    withToken: boolean
+    withToken: boolean,
+    cost: number
   ): Promise<Gate> => {
-    const remaining = await store.consume(sessionId);
+    const remaining = await store.consume(sessionId, cost);
     if (remaining === undefined) return newOffer("pack_exhausted", resource);
     const headers: Record<string, string> = {
       [Header.remaining]: String(remaining),
@@ -212,17 +224,17 @@ export const createPaywall = (options: PaywallOptions) => {
       sessionId,
       remaining,
       headers,
-      refund: () => store.refund(sessionId),
+      refund: () => store.refund(sessionId, cost),
     };
   };
 
   /** Last payment lookup per pending session, and the amount it found. */
   const lastCheck = new Map<string, { at: number; received: bigint }>();
 
-  const claim = async (sessionId: string, resource: string): Promise<Gate> => {
+  const claim = async (sessionId: string, resource: string, cost: number): Promise<Gate> => {
     const session = await store.get(sessionId);
-    if (!session) return newOffer("unknown_session", resource);
-    if (session.status === "paid") return serve(sessionId, resource, true);
+    if (!session || options.owns?.(session) === false) return newOffer("unknown_session", resource);
+    if (session.status === "paid") return serve(sessionId, resource, true, cost);
     if (session.status === "expired") return newOffer("offer_expired", resource);
 
     if (now() > session.expiresAt + paymentGraceMs) {
@@ -260,11 +272,12 @@ export const createPaywall = (options: PaywallOptions) => {
     });
     lastCheck.delete(sessionId);
     // If a concurrent claim credited first, this one simply draws from the same pack.
-    return serve(sessionId, resource, true);
+    return serve(sessionId, resource, true, cost);
   };
 
   const decide = async (request: Request): Promise<Gate> => {
     const resource = new URL(request.url).pathname;
+    const cost = Math.max(1, Math.floor(options.cost?.(request) ?? 1));
 
     const authorization = request.headers
       .get("authorization")
@@ -272,11 +285,11 @@ export const createPaywall = (options: PaywallOptions) => {
     if (authorization) {
       const claims = verifyToken(tokenSecret, authorization[1] ?? "", seller, now());
       if (!claims) return newOffer("invalid_token", resource);
-      return serve(claims.sid, resource, false);
+      return serve(claims.sid, resource, false, cost);
     }
 
     const sessionId = request.headers.get(Header.session)?.trim();
-    if (sessionId) return claim(sessionId, resource);
+    if (sessionId) return claim(sessionId, resource, cost);
 
     return newOffer("payment_required", resource);
   };

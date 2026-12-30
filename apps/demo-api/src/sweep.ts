@@ -28,7 +28,8 @@ const { token } = await verifier.asset();
 const show = (amount: bigint) => formatUnits(amount, token.decimals);
 
 // Expired sessions are checked too: a payment can land after its offer lapsed.
-const sessions = (await store.list()).filter(s => s.status !== "pending");
+// Sessions for owners' listings are left to the server: it sends each owner their part.
+const sessions = (await store.list()).filter(s => s.status !== "pending" && !s.resource.startsWith("/v1/apis/"));
 console.log(`${sessions.length} sessions to check (${send ? "SENDING" : "dry run"})\n`);
 
 let collected = 0n;

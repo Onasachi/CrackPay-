@@ -46,7 +46,7 @@ There is no testnet for AnomaPay on BNB Smart Chain. Every payment is real USDT,
 | Seller session keys | The seller's API server | Receive each pack's payment and sweep it |
 | Treasury | A machine that is not the API server (with a [cold treasury](./revenue.md#cold-treasury)) | Hold and withdraw revenue |
 
-CrackPay itself holds nothing. Proving and indexing are hosted by Anoma: see [Limits](./limits.md).
+CrackPay itself holds nothing, with one exception: a gateway that sells [an API listed by its owner](./listing.md) holds each of that owner's payments for about a minute before sending it on. Proving and indexing are hosted by Anoma: see [Limits](./limits.md).
 
 ## Where to go next
 

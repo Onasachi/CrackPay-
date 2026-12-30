@@ -127,3 +127,35 @@ test("an older database file gains the sweep columns and keeps its sessions", as
   assert.equal(reopened?.sweptAt, 123);
   assert.equal(reopened?.sweepTransactionHash, "0xabc");
 });
+
+test("a session taken on someone else's behalf is swept with their share, and only chosen sessions are swept", async () => {
+  const store = new MemorySessionStore();
+  await paidSession(store, "theirs");
+  await paidSession(store, "ours");
+  await paidSession(store, "tight");
+  const shares: Record<string, unknown> = {};
+  const verifier = {
+    async sweep(sessionId: string, { send, share }: { send: boolean; share?: { payAddress: string; amount: bigint } }): Promise<SweepResult> {
+      const balance = { theirs: 350n, ours: 250n, tight: 260n }[sessionId] ?? 0n;
+      // As the real one does: no quote unless the payment covers the share and the fee.
+      if (balance - (share?.amount ?? 0n) <= FEE) return { sessionId, balance, fee: balance, net: 0n, status: "uneconomic" };
+      if (send) shares[sessionId] = share;
+      return { sessionId, balance, fee: FEE, net: balance - (share?.amount ?? 0n) - FEE, status: send ? "swept" : "quoted", transactionHash: "0xt" };
+    },
+  };
+  const events: SweepEvent[] = [];
+  await createSweeper({
+    verifier,
+    store,
+    maxFeePercent: 1,
+    only: session => session.id !== "ours",
+    shareOf: session => ({ payAddress: `owner-of-${session.id}`, amount: 250n }),
+    onEvent: e => events.push(e),
+  }).runOnce();
+
+  assert.deepEqual(shares, { theirs: { payAddress: "owner-of-theirs", amount: 250n } });
+  const swept = events.find(e => e.type === "swept");
+  assert.ok(swept?.type === "swept" && swept.shared === 250n && swept.net === 86n);
+  assert.deepEqual(events.filter(e => e.type === "skipped").map(e => e.sessionId), ["tight"], "10 left after the share does not cover the fee");
+  assert.equal((await store.get("ours"))?.sweptAt ?? null, null, "not chosen, so not touched");
+});

@@ -46,6 +46,7 @@ Either way the payment takes about 20 seconds to prove. Then tell the assistant 
 
 | Tool | What it does |
 |---|---|
+| `apis` | Lists what is on sale through this seller's gateway: APIs [listed by their owners](./listing.md) and APIs the seller [resells](./gateway.md). None of them takes CrackPay itself. Spends nothing. |
 | `quote` | Returns the packs on sale for a URL, a session ID, a shielded Pay Address made for this purchase, and a pay link for each pack. Spends nothing. An offer stays open for 10 minutes. |
 | `call` | Calls the URL. Give the session ID on the first call after paying; it returns a token for the calls that follow, and the calls left. |
 
@@ -53,7 +54,8 @@ The pay link carries the amount and the address after the `#`, which browsers do
 
 ## Limits
 
-- **Sellers.** The hosted connector calls only the sellers its operator lists; the one at `crackpay.xyz` calls `crackpay.xyz`. To pay any CrackPay seller, use the local MCP server.
+- **Sellers.** The connector at `crackpay.xyz` works with any API that has put CrackPay on its endpoints: give it the API's `https` URL. For an API that has not, it works only if the API is on a gateway, [listed by its owner](./listing.md) or [resold by the gateway's operator](./gateway.md), and it passes nothing on from a site that does not answer as a CrackPay seller. An operator can also limit a connector to a list of sellers.
+- **Check the seller.** A seller's name and price are its own claims, and anyone can run one. Look at the address and the price before you pay, as you would on any checkout page.
 - **Privacy.** The connector's operator can see which URLs are called through it, as any proxy can. The payment itself is shielded either way. The local MCP server has no such middleman.
 - **No spending rules.** Every pack is approved by you by hand, so the local server's price and daily limits do not apply here.
 
@@ -63,6 +65,6 @@ The connector is part of the website server in `apps/web`. Three settings:
 
 | Setting | Meaning | Default |
 |---|---|---|
-| `CONNECTOR_SELLERS` | Hosts it may call, comma-separated | `crackpay.xyz` |
+| `CONNECTOR_SELLERS` | Hosts it may call, comma-separated. Add `*` for any CrackPay seller on the public internet | `crackpay.xyz` |
 | `CONNECTOR_UPSTREAMS` | `host=address` pairs for a seller it reaches by another address | none |
 | `SITE_URL` | Where the pay page is served | `https://crackpay.xyz` |

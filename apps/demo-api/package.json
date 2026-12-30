@@ -6,6 +6,7 @@
   "scripts": {
     "start": "tsx src/server.ts",
     "typecheck": "tsc -p tsconfig.json",
+    "test": "node --import tsx --test --no-warnings test/*.test.ts",
     "sweep": "tsx src/sweep.ts"
   },
   "dependencies": {

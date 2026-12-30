@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>APIs · CrackPay</title>
+<meta name="description" content="APIs you can pay for privately through CrackPay, and how to list your own.">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header class="site"><div class="wrap">
+  <a class="brand" href="/" aria-label="CrackPay home"><svg viewBox="0 0 33 34" aria-hidden="true"><path d="M7 0H18L12 15L19 17.5L13 32H7A7 7 0 0 1 0 25V7A7 7 0 0 1 7 0Z"/><path d="M21.5 0H25A7 7 0 0 1 32 7V25A7 7 0 0 1 25 32H16.5L22.5 17.5L15.5 15Z" transform="translate(0.9 1.4)"/></svg><span class="display">CrackPay</span></a>
+  <nav class="main" aria-label="Main"><a href="/docs/listing/">How listing works</a></nav>
+</div></header>
+
+<main class="wrap narrow pay">
+  <section>
+    <h1>APIs on sale</h1>
+    <p class="lede">Pay for any of these privately. Add <code>https://crackpay.xyz/mcp</code> to your assistant and give it an API's address, or ask it what is on sale.</p>
+  </section>
+
+  <p id="status" class="note" role="status" hidden></p>
+
+  <section id="catalog" aria-live="polite"><p class="fine">Loading…</p></section>
+
+  <details class="card" id="list">
+    <summary>List your API</summary>
+    <p>Your API needs no change. Buyers pay your price plus a fee of <strong id="fee">0.1</strong> USDT a pack; your price is sent on, whole, to your own AnomaPay wallet about a minute after each sale. Until then it is held by this server.</p>
+    <form id="list-form">
+      <label for="l-name">Name</label>
+      <input id="l-name" required pattern="[a-z0-9][a-z0-9\-]{2,31}" placeholder="my-api" autocomplete="off" spellcheck="false">
+      <label for="l-base">Your API's address</label>
+      <input id="l-base" required type="url" placeholder="https://api.example.com/v1" autocomplete="off" spellcheck="false">
+      <label for="l-header">Key header, if your API needs one</label>
+      <input id="l-header" placeholder="X-API-Key: your-key" autocomplete="off" spellcheck="false">
+      <label for="l-calls">Calls in a pack</label>
+      <input id="l-calls" required inputmode="numeric" value="100" autocomplete="off">
+      <label for="l-price">Your price for the pack, in USDT</label>
+      <input id="l-price" required inputmode="decimal" value="1" autocomplete="off">
+      <label for="l-payout">Your AnomaPay Pay Address, where you are paid</label>
+      <textarea id="l-payout" rows="3" required spellcheck="false" autocomplete="off"></textarea>
+      <label for="l-about">One line about it</label>
+      <input id="l-about" maxlength="200" autocomplete="off">
+      <div class="actions"><button class="btn md" id="list-submit" type="submit">List it</button></div>
+    </form>
+    <div id="listed" hidden>
+      <span class="label">1. Keep this manage token. It is shown once.</span>
+      <code class="addr" id="listed-token"></code>
+      <div class="actions"><button class="btn md" type="button" data-copy="listed-token">Copy token</button></div>
+      <span class="label">2. Prove the domain is yours: serve this text</span>
+      <code class="addr" id="listed-proof"></code>
+      <div class="actions"><button class="btn md" type="button" data-copy="listed-proof">Copy text</button></div>
+      <span class="label">at this address</span>
+      <code class="addr" id="listed-url"></code>
+      <span class="label">3. Then</span>
+      <div class="actions"><button class="btn md" id="listed-verify" type="button">Check my domain</button></div>
+    </div>
+  </details>
+
+  <details class="card" id="manage">
+    <summary>Manage a listing</summary>
+    <form id="manage-form">
+      <label for="m-name">Name</label>
+      <input id="m-name" required autocomplete="off" spellcheck="false">
+      <label for="m-token">Manage token</label>
+      <input id="m-token" required type="password" autocomplete="off" spellcheck="false">
+      <div class="actions"><button class="btn md" type="submit">Open</button></div>
+    </form>
+    <div id="managed" hidden>
+      <span class="label">Status</span>
+      <div class="figure" id="m-status"></div>
+      <div class="unit" id="m-prices"></div>
+      <div class="unit" id="m-earned"></div>
+      <div class="actions">
+        <button class="btn md" id="m-verify" type="button" hidden>Check my domain</button>
+        <button class="btn md" id="m-pause" type="button" hidden></button>
+        <button class="btn md" id="m-remove" type="button">Remove listing</button>
+      </div>
+    </div>
+  </details>
+</main>
+<script src="/apis.js"></script>
+</body>
+</html>

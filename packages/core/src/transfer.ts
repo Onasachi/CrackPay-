@@ -92,32 +92,43 @@ export const buildTransfer = async (
   throw new Error("Fee estimate did not converge");
 };
 
+type SweepTarget = TransferTarget extends infer T
+  ? T extends unknown
+    ? Omit<T, "quantity">
+    : never
+  : never;
+
 /**
  * Builds a transfer that empties `resources` into one receiver: everything
  * minus the fee, with no change left behind. The fee quote drifts with the
  * token's price, so the sweep pays 2% over the quote to stay inside the
  * backend's tolerance. Returns undefined when the fee would eat the balance.
+ *
+ * With `first`, a fixed amount goes to another receiver in the same transfer and
+ * `to` gets the rest: the fee comes out of `to`'s part, never out of `first`'s.
+ * Undefined, too, when nothing would be left for `to`.
  */
 export const buildSweep = async (
   args: TransferArgs & {
-    to: TransferTarget extends infer T
-      ? T extends unknown
-        ? Omit<T, "quantity">
-        : never
-      : never;
+    to: SweepTarget;
+    first?: { to: SweepTarget; quantity: bigint };
   }
 ): Promise<{ parameters: Parameters; fee: bigint; amount: bigint } | undefined> => {
   const total = args.resources.reduce((sum, r) => sum + BigInt(r.quantity), 0n);
+  const fixed = args.first?.quantity ?? 0n;
   const withMargin = (fee: bigint) => (fee * 102n) / 100n;
   const buildFor = async (fee: bigint) => {
-    const amount = total - fee;
+    const amount = total - fixed - fee;
     if (amount <= 0n) return undefined;
-    const build = await builderFor(args, [{ ...args.to, quantity: amount } as TransferTarget]);
+    const build = await builderFor(args, [
+      ...(args.first ? [{ ...args.first.to, quantity: fixed } as TransferTarget] : []),
+      { ...args.to, quantity: amount } as TransferTarget,
+    ]);
     return { parameters: build(fee), fee, amount };
   };
 
   // Price the sweep's own shape: start from half the balance as a stand-in fee.
-  let candidate = await buildFor(total / 2n);
+  let candidate = await buildFor((total - fixed) / 2n);
   for (let round = 0; candidate && round < 4; round++) {
     const required = await requiredFee(args, candidate.parameters);
     const settled = covers(candidate.fee, required) && candidate.fee <= withMargin(required);

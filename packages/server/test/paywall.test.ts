@@ -128,6 +128,23 @@ for (const [name, makeStore] of stores) {
     assert.equal((await t.store.get(sid))?.callsRemaining, 0);
   });
 
+  test(`[${name}] a request can use several of a pack's calls, and gets them all back if it fails`, async () => {
+    const t = setup(makeStore(), { cost: (request: Request) => (request.headers.has("x-dear") ? 2 : 1) });
+    const sid = (await t.offerOf(await t.call())).body.offer.sessionId;
+    t.pay(sid, 5n * CENT);
+    const dear = await t.call({ [Header.session]: sid, "x-dear": "1" });
+    assert.ok(dear.ok);
+    assert.equal(dear.remaining, 1);
+    await dear.refund();
+    assert.equal((await t.store.get(sid))?.callsRemaining, 3);
+
+    assert.ok((await t.call({ [Header.session]: sid, "x-dear": "1" })).ok);
+    const short = await t.offerOf(await t.call({ [Header.session]: sid, "x-dear": "1" }));
+    assert.equal(short.body.error, "pack_exhausted", "one call left does not cover a request that needs two");
+    assert.equal((await t.store.get(sid))?.callsRemaining, 1, "and the one left is not taken");
+    assert.ok((await t.call({ [Header.session]: sid })).ok, "it still buys a request that needs one");
+  });
+
   test(`[${name}] a failed call can be refunded, but never past the pack size`, async () => {
     const t = setup(makeStore());
     const sid = (await t.offerOf(await t.call())).body.offer.sessionId;
@@ -243,4 +260,18 @@ test("an unreachable payment network is a 503, not a pass", async () => {
     const gate = await t.call(headers);
     assert.ok(!gate.ok && gate.response.status === 503);
   }
+});
+
+test("two paywalls on one store do not honour each other's packs", async () => {
+  const a = setup(undefined, { seller: "a", owns: (session: { resource: string }) => session.resource.startsWith("/v1/") });
+  const b = setup(a.store, { seller: "b", owns: (session: { resource: string }) => session.resource.startsWith("/other/") });
+  const sid = (await a.offerOf(await a.call())).body.offer.sessionId;
+  a.pay(sid, 5n * CENT);
+  const mine = await a.call({ [Header.session]: sid });
+  assert.ok(mine.ok);
+  const theirs = await b.offerOf(await b.call({ [Header.session]: sid }));
+  assert.equal(theirs.body.error, "unknown_session");
+  const byToken = await b.offerOf(await b.call({ authorization: `CrackPay ${mine.headers[Header.token]}` }));
+  assert.equal(byToken.body.error, "invalid_token");
+  assert.equal((await a.store.get(sid))?.callsRemaining, 2, "nothing was taken from the pack");
 });

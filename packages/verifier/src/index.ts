@@ -35,6 +35,8 @@ import {
 } from "@crackpay/core";
 import type { Address } from "viem";
 
+export { isValidPayAddress };
+
 export type Asset = { chain: SupportedChainConfig; token: TokenRegistry };
 
 export type Payment = {
@@ -72,14 +74,22 @@ export interface Verifier extends PaymentVerifier {
   /**
    * Moves a session's unspent payment to the treasury, less the network fee.
    * With `send: false` it only prices the move.
+   *
+   * With `share`, that amount of it goes to another Pay Address in the same transfer, whole:
+   * the network fee comes out of the treasury's part. For a seller that takes payments on
+   * someone else's behalf. If the payment does not cover the share and the fee, nothing moves.
    */
-  sweep(sessionId: string, options: { send: boolean }): Promise<SweepResult>;
+  sweep(sessionId: string, options: { send: boolean; share?: SweepShare }): Promise<SweepResult>;
   /** Withdraws from a hot treasury to an ordinary wallet address. Throws when the treasury is cold. */
   payout(options: { to: Address; amount: bigint; send: boolean }): Promise<PayoutResult>;
 }
 
+export type SweepShare = { payAddress: string; amount: bigint };
+
 export type SweepResult = {
   sessionId: string;
+  /** What went, or would go, to the `share` address. */
+  shared?: bigint;
   /** Unspent, valid payment sitting in the session keyring. */
   balance: bigint;
   fee: bigint;
@@ -280,7 +290,10 @@ export const createVerifier = (options: VerifierOptions): Verifier => {
       };
     },
 
-    async sweep(sessionId, { send }) {
+    async sweep(sessionId, { send, share }) {
+      if (share && (share.amount <= 0n || !isValidPayAddress(share.payAddress))) {
+        throw new Error("The share needs a valid Pay Address and a positive amount");
+      }
       const { chains, asset } = await config();
       const keyring = sessionKeyring(masterSeed, sessionId);
       const { resources } = await fetchUnspentResources(indexer, keyring, chains);
@@ -291,6 +304,7 @@ export const createVerifier = (options: VerifierOptions): Verifier => {
       if (balance === 0n) {
         return { sessionId, balance, fee: 0n, net: 0n, status: "empty" };
       }
+      const shared = share ? { shared: share.amount } : {};
       const built = await buildSweep({
         backend,
         chain: asset.chain,
@@ -303,14 +317,22 @@ export const createVerifier = (options: VerifierOptions): Verifier => {
             ? decodePayAddress(treasuryPayAddress)
             : getUserPublicKeysFromKeyring(keyringFromSeed(masterSeed)),
         },
+        ...(share
+          ? {
+              first: {
+                to: { type: "AnomaAddress" as const, userPublicKeys: decodePayAddress(share.payAddress) },
+                quantity: share.amount,
+              },
+            }
+          : {}),
       }).catch(error => {
         if (error instanceof InsufficientResourcesError) return undefined;
         throw error;
       });
       if (!built) {
-        return { sessionId, balance, fee: balance, net: 0n, status: "uneconomic" };
+        return { sessionId, balance, fee: balance, net: 0n, status: "uneconomic", ...shared };
       }
-      const quote = { sessionId, balance, fee: built.fee, net: built.amount };
+      const quote = { sessionId, balance, fee: built.fee, net: built.amount, ...shared };
       if (!send) return { ...quote, status: "quoted" };
       const { requestId } = await backend.transfer(asset.chain.network, built.parameters);
       const result = await waitForTransaction(backend, requestId);
