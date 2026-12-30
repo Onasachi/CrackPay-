@@ -4,7 +4,7 @@ const sidebars: SidebarsConfig = {
   docs: [
     "intro",
     { type: "category", label: "Sell", collapsed: false, items: ["sell", "revenue"] },
-    { type: "category", label: "Buy", collapsed: false, items: ["agent", "client"] },
+    { type: "category", label: "Buy", collapsed: false, items: ["connector", "agent", "client"] },
     { type: "category", label: "Reference", collapsed: false, items: ["protocol", "numbers", "keys", "limits"] },
   ],
 };

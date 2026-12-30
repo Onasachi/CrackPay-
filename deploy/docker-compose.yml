@@ -7,7 +7,7 @@
 #   cp deploy/crackpay.env.example deploy/crackpay.env && chmod 600 deploy/crackpay.env   # fill it in
 #   docker compose -f deploy/docker-compose.yml up -d
 #
-# Only the API holds a wallet: the seller's seed, in a volume of its own. The website is static.
+# Only the API holds a wallet: the seller's seed, in a volume of its own. The website holds none.
 name: crackpay
 
 x-service: &service
@@ -47,13 +47,17 @@ services:
       retries: 4
       start_period: 40s
 
-  # Static pages only: no wallet, no keys, no settings.
+  # The pages and the hosted connector at /mcp: no wallet, no keys, no secrets. The connector calls
+  # the API by its name on the proxy network; this service has no way out to the internet.
   web:
     <<: *service
     env_file: []
     working_dir: /app/apps/web
     environment:
       PORT: "8400"
+      SITE_URL: ${SITE_URL:-https://crackpay.xyz}
+      CONNECTOR_SELLERS: ${CONNECTOR_SELLERS:-crackpay.xyz}
+      CONNECTOR_UPSTREAMS: ${CONNECTOR_UPSTREAMS:-crackpay.xyz=http://crackpay-api:8402}
     networks:
       proxy:
         aliases: [crackpay-web]

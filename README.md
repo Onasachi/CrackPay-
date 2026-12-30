@@ -31,7 +31,7 @@ the Express adapter.
 | `packages/client` | `fetch` for paid APIs: handles the 402, checks spending caps, pays, retries |
 | `packages/mcp` | MCP server over the client: `wallet_status`, `quote`, `pay_and_call`, `spending_report` |
 | `apps/demo-api` | A sample market-data API behind the paywall, with the seller's revenue view at `/seller` |
-| `apps/web` | The website: the landing page, and the built docs under `/docs/`. Static, holds no keys |
+| `apps/web` | The website: the landing page, the built docs under `/docs/`, the hosted connector at `/mcp` and the pay page with its passkey wallet. Holds no keys |
 | `apps/docs` | The documentation, a Docusaurus site built to static files |
 | `packages/spike` | Scripts that prove the headless flow against the live services |
 
@@ -100,6 +100,19 @@ What the client will not do:
 
 The purchase log and the session tokens are kept in
 `.crackpay/agents/<name>/ledger.json`, on the operator's machine only.
+
+### Connecting by URL
+
+Chat apps that add tools by address can use the hosted connector at `https://crackpay.xyz/mcp`. It holds no wallet and cannot pay: it returns the price and a link to a pay page, the user pays there, and it then makes the calls.
+
+The pay page (`/pay.html`) offers a **passkey wallet**: the key is derived in the browser from a passkey (the WebAuthn PRF extension, through the SDK's `createUserKeyringFromPasskey`), lives only in the page's memory, and is never sent to any server. The user funds it once from AnomaPay. The page also shows the amount and address to pay from any other AnomaPay wallet.
+
+| | Local MCP server | Hosted connector |
+|---|---|---|
+| Who pays | The agent, inside the operator's limits | The user, by hand, each pack |
+| Where the key is | A seed file on the operator's machine | A passkey on the user's device |
+| Sellers | Any the operator allows | Only those the connector's operator lists |
+| Who sees which URLs are called | Nobody but the seller | The connector's operator too |
 
 ## Protocol
 
@@ -223,7 +236,7 @@ process, so there it protects disks, volumes and backups, not a live break-in.
 ```bash
 pnpm demo:api     # sample API on :8402; prints the token for its /seller page
 pnpm docs:build   # builds the docs (Docusaurus) to static files, once
-pnpm web          # site on :8400, docs under /docs/
+pnpm web          # site on :8400, docs under /docs/, connector at /mcp, pay page at /pay.html
 pnpm docs:dev     # or: the docs alone with live reload on :8401
 ```
 

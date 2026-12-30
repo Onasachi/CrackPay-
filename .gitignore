@@ -12,3 +12,4 @@ deploy/*.env
 # Docusaurus output
 apps/docs/build/
 apps/docs/.docusaurus/
+apps/web/public/wallet/

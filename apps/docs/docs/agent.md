@@ -5,6 +5,8 @@ title: Pay from an agent
 
 Add the MCP server to any MCP client. The wallet is created on your machine and its keys never leave it.
 
+This is the version that pays by itself, inside limits you set. If your chat app only adds tools by address, see [Connect by URL](./connector.md): there you approve each pack by hand.
+
 To pay the live sample API, allow `crackpay.xyz` as a seller and ask your agent to call `https://crackpay.xyz/v1/price/BNB`.
 
 ```json

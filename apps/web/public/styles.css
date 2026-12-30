@@ -122,3 +122,27 @@ footer.site a { color: var(--muted); }
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* The pay page: one offer, and the wallet that pays it. */
+[hidden] { display: none !important; }
+.pay { display: grid; gap: 20px; padding-top: 40px; padding-bottom: 72px; }
+.pay .card, .pay #open, .pay #locked { gap: 14px; }
+.pay #open, .pay #locked { display: grid; }
+.pay .actions { margin: 0; }
+.pay .card.slab { box-shadow: var(--shadow-slab-lg); }
+.pay .figure { font-size: 2.875rem; line-height: 1; overflow-wrap: anywhere; }
+.pay .unit { color: var(--muted); font-size: 0.9375rem; }
+.pay p { margin: 0; line-height: 1.55; }
+.pay .label { color: var(--muted); }
+.pay .addr { display: block; padding: 12px 14px; border: 1.5px solid var(--ink); border-radius: 6px; background: var(--surface); font-size: 0.8125rem; line-height: 1.5; overflow-wrap: anywhere; user-select: all; }
+.pay .fine { font-size: 0.875rem; color: var(--muted); }
+.pay button.btn { font-family: inherit; cursor: pointer; }
+.pay button.btn:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; transform: none; }
+.pay details { border-top: 1px solid var(--hair); padding-top: 14px; }
+.pay summary { cursor: pointer; font-weight: 600; }
+.pay form { display: grid; gap: 8px; margin-top: 14px; }
+.pay label { font-size: 0.875rem; font-weight: 600; }
+.pay input, .pay textarea { font: inherit; font-family: var(--mono); font-size: 0.875rem; padding: 10px 12px; border: 1.5px solid var(--ink); border-radius: 6px; background: var(--paper); color: var(--ink); width: 100%; }
+.pay .note { margin: 0; }
+.pay .note[data-kind="error"] { border-color: var(--danger); background: var(--danger-soft); }
+.pay .note[data-kind="ok"] { border-color: var(--money); background: var(--money-soft); }

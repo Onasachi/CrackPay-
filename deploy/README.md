@@ -67,6 +67,18 @@ get its certificates. The docs are served by `web` under `/docs/`; they are buil
 
 then `mux up -d --no-build --force-recreate proxy`.
 
+## The connector
+
+The website also serves the hosted connector at `/mcp` and the pay page at `/pay.html`; the proxy
+needs no extra rule, since everything that is not the API already goes to `crackpay-web`. The
+connector reaches the API by its name on the proxy network (`CONNECTOR_UPSTREAMS`, set in the
+compose file), so the website still needs no route to the internet. It holds no keys and no
+settings that are secret. For a domain of your own, set `SITE_URL`, `CONNECTOR_SELLERS` and
+`CONNECTOR_UPSTREAMS` in the shell or an `.env` beside the compose file.
+
+A passkey made on the pay page works only on the domain it was made on: moving the site to
+another domain leaves users' passkey wallets behind on the old one.
+
 ## The keys
 
 One volume holds a wallet seed: `crackpay-seller-data` (the seller's seed and its sessions). Back it

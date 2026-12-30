@@ -1,6 +1,6 @@
 /**
- * The CrackPay website: the landing page, and the docs under /docs/. Static files only: it holds
- * no wallet and no keys, so the pages can be served from anywhere.
+ * The CrackPay website: the landing page, the docs under /docs/, and the hosted connector at /mcp.
+ * It holds no wallet and no keys.
  *
  * The docs are a Docusaurus site in apps/docs. Build them first with `pnpm docs:build`; without a
  * build, /docs/ answers 404.
@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
+import { connectorOptionsFromEnv, createConnector } from "./connector.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const publicDir = join(here, "../public");
@@ -20,6 +21,39 @@ const docsDir = resolve(here, process.env.DOCS_DIR ?? "../../docs/build");
 
 const app = new Hono();
 app.get("/healthz", c => c.text("ok"));
+// The hosted connector. It holds no keys either: see connector.ts.
+const connector = createConnector(connectorOptionsFromEnv());
+app.all("/mcp", c => connector.handle(c.req.raw));
+
+/**
+ * The pay page handles a wallet key, so it gets the strictest rules a browser will enforce: scripts
+ * only from this site, network calls only to this site and AnomaPay's two services, and no other
+ * site may frame it (a framed pay button could be clicked without the user seeing it).
+ */
+const WALLET_CSP = [
+  "default-src 'none'",
+  "script-src 'self' 'wasm-unsafe-eval'",
+  "style-src 'self'",
+  "font-src 'self'",
+  "img-src 'self' data:",
+  "connect-src 'self' https://pay.v2.prod.heliax.app https://galileo.v2.prod.heliax.app",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors 'none'",
+].join("; ");
+app.use("*", async (c, next) => {
+  await next();
+  const path = c.req.path;
+  if (path !== "/pay.html" && path !== "/pay" && !path.startsWith("/wallet/")) return;
+  c.header("Content-Security-Policy", WALLET_CSP);
+  c.header("X-Frame-Options", "DENY");
+  c.header("X-Content-Type-Options", "nosniff");
+  c.header("Referrer-Policy", "no-referrer");
+  // A stale copy of the wallet's code must not outlive an update.
+  c.header("Cache-Control", "no-cache");
+});
+app.get("/pay", c => c.redirect("/pay.html", 302));
+
 app.get("/docs", c => c.redirect("/docs/", 301));
 app.get("/docs.html", c => c.redirect("/docs/", 301));
 
