@@ -13,3 +13,4 @@ deploy/*.env
 apps/docs/build/
 apps/docs/.docusaurus/
 apps/web/public/wallet/
+.DS_Store

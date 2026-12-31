@@ -1,0 +1,15 @@
+{
+  "title": "CrackPay. The private payment gateway for APIs.",
+  "problem": "AI agents need to pay for APIs, and nothing fits. Cards and accounts are made for people. Public chains expose every purchase an agent makes. And sellers have to build billing before they sell a single call.",
+  "how": "CrackPay fixes this with one idea. An agent calls an API. The API answers with a price. The agent pays once, through AnomaPay's shielded pool, and gets a pack of calls. On-chain, there is no buyer, no seller, and no amount to see.",
+  "live": "This is the live gateway. Ask without paying, and it answers with HTTP 402: a shielded payment scheme, a fresh address for this purchase, and a price. Any client can read it.",
+  "buy": "Buyers pay from inside their assistant. Add one connector, ask for an API, and get a pay link. Pay with a passkey. No app, no seed phrase. Then the call goes through.",
+  "sell": "Owners list an API without changing it. Give its address, a price, and a wallet. Prove the domain with one text file. And it's on sale.",
+  "payout": "Then the owner gets paid, automatically. This is a real sale. The buyer paid fifteen cents. Five cents, the owner's full price, reached the owner's wallet. The rest went to the gateway, all in one shielded transfer.",
+  "code": "Developers can paywall their own server with a single middleware. Keys stay on their server, and takings sweep to a cold wallet by themselves.",
+  "proof": "None of this is a mock-up. Three runs on BNB Smart Chain mainnet, with real money. An agent bought a pack. A person paid from a phone, with a passkey. And an owner listed an API, sold it, and was paid.",
+  "why": "For AnomaPay, this is a reason to use the shielded pool every day. Agents need this privacy. Every pack sold is a shielded transfer, and every payout is another. Any API owner becomes a receiver with no code. And any person becomes a payer with no seed phrase.",
+  "shipped": "And it is shipped. A paywall, a client, an MCP server, a hosted connector, an API gateway, a passkey wallet, a cold treasury, and full documentation. Ninety-six automated tests. Public code.",
+  "custody": "Keys stay with their owners. Buyers hold a passkey wallet. Sellers hold a cold treasury. The connector holds no keys at all.",
+  "close": "CrackPay. Live today, at crackpay dot x y z."
+}
