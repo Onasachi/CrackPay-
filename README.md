@@ -8,7 +8,8 @@ Status: live on BNB Smart Chain mainnet. A seller can paywall an API and an
 agent can pay it through MCP. A public copy runs at
 https://crackpay.xyz with a cold treasury: it has taken a real
 payment from an agent and swept it, by itself, to a wallet whose key is not on
-the server. Not yet run: payout from a hot treasury to an ordinary wallet, and
+the server. It has also sold a pack for an API listed by its owner and
+forwarded the owner's price to the owner's wallet. Not yet run: payout from a hot treasury to an ordinary wallet, and
 the Express adapter.
 
 ### What is real and what is sample
@@ -53,7 +54,7 @@ app.use("/v1/*", paywall.hono()); // or paywall.express()
 
 The demo seller is also a **gateway** where an API's own owner can put it on sale with no code: `POST /v1/listings` (or the form at `/apis.html`) with the API's address, a price and the Pay Address of their own wallet, then a line of text served from `/.well-known/crackpay.txt` on the API's domain to prove it is theirs. Buyers pay the owner's price plus the gateway's fee (`LISTING_FEE`, default 0.1 USDT a pack) at `/v1/apis/<name>/…`, and each payment is forwarded in one transfer: the owner's price, whole, to the owner; the rest, less the network fee, to the treasury. **For about a minute between the two the gateway holds the owner's money**: that is the one place in CrackPay where a receiver is not in custody of their own funds from the start. The owner's API key is stored encrypted; the listing is managed with a token of which only a hash is kept. See `apps/demo-api/src/listings.ts` and the docs page "List your API". `LISTINGS=0` turns it off.
 
-The forwarding transfer, with two receivers, has not yet been run on mainnet: see "Not yet run" in the docs.
+This has run once on mainnet, on 31 December 2026: a 0.15 USDT pack bought through the connector for a listing of `https://remesso.xyz/api`, forwarded in one transfer as 0.05 to the owner, 0.085502 to the treasury and 0.014498 in network fee. See "Limits" in the docs.
 
 ### Reselling an API that has not added CrackPay
 
